@@ -307,7 +307,7 @@ def _resolve_share_drive_item(session, headers: dict, share_url: str) -> tuple[s
     return drive_id, item_id
 
 
-def update_excel_row(share_url: str, sheet_name: str, kode: str, tanggal: str, link: str, metode: str = "", panjang: str = "", lebar: str = "", tebal: str = ""):
+def update_excel_row(share_url: str, sheet_name: str, kode: str, tanggal: str, link: str, metode: str = "", panjang: str = "", lebar: str = "", tebal: str = "", team: str = ""):
     token = get_ms_token()
     session = get_retry_session()
     headers = {
@@ -419,6 +419,18 @@ def update_excel_row(share_url: str, sheet_name: str, kode: str, tanggal: str, l
             if tebal:
                 t_url = f"https://graph.microsoft.com/v1.0/drives/{drive_id}/items/{item_id}/workbook/worksheets/{sheet_name}/range(address='{col_tebal}{actual_excel_row}')"
                 safe_patch(t_url, tebal, "Tebal")
+
+            if team:
+                col_team = find_col("Team", "")
+                if not col_team:
+                    wanted = {"team", "tim", "nama team", "nama tim"}
+                    for idx, val in enumerate(header_values):
+                        if str(val).strip().lower() in wanted:
+                            col_team = num_to_col_letter(idx + 1)
+                            break
+                col_team = col_team or "AD"
+                team_url = f"https://graph.microsoft.com/v1.0/drives/{drive_id}/items/{item_id}/workbook/worksheets/{sheet_name}/range(address='{col_team}{actual_excel_row}')"
+                safe_patch(team_url, team, "Team")
     finally:
         # ALWAYS close the session so the Excel file doesn't stay locked for other users!
         try:

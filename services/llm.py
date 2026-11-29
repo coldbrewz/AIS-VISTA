@@ -85,9 +85,11 @@ extract:
 - panjang
 - lebar
 - tebal
+- team
 
 extraction rules:
 - for panjang, lebar, tebal: extract the numbers precisely regardless of messy spacing, missing spaces, colons, commas, or typos (e.g., "Tebal:0,07" -> "0,07").
+- for team: extract the crew/team name from the caption after "Team:" or "Tim:" (e.g., "Team: Mustika Infra Jaya" -> "Mustika Infra Jaya"). ONLY do this when the sheet_name resolves to "PV". For every other sheet, output "".
 - for metode_perbaikan:
   If the sheet_name is "PV", you MUST map the method to one of the following official values by correcting any typos or spelling variations:
   * "CnP"
@@ -128,7 +130,8 @@ return exactly:
   "sheet_name":"",
   "panjang":"",
   "lebar":"",
-  "tebal":""
+  "tebal":"",
+  "team":""
 }}"""
 
     b64_image = prepare_image_for_llm(image_bytes)

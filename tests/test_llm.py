@@ -7,7 +7,12 @@ from unittest.mock import patch
 from PIL import Image
 
 from config import settings
-from services.llm import _read_chat_completion_content, extract_json_str, extract_opname_form_ocr
+from services.llm import (
+    _read_chat_completion_content,
+    extract_json_str,
+    extract_opname_form_ocr,
+    extract_sla_data,
+)
 
 
 def _tiny_jpeg_bytes() -> bytes:
@@ -527,6 +532,53 @@ class OpnameOCRStreamTests(unittest.TestCase):
         self.assertEqual(res_loc["rows"][0]["lokasi"], "IC Cikupa")
         self.assertTrue(res_loc["rows"][0]["lokasi_edited"])
         self.assertTrue(res_loc["rows"][0]["handwritten_edited"])
+
+
+class SLATeamExtractionTests(unittest.TestCase):
+    def test_prompt_requests_team_and_payload_carries_it(self):
+        captured = {}
+
+        class _Resp:
+            status_code = 200
+            text = ""
+
+            def json(self):
+                return {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(
+                                    {
+                                        "kode": "261126PV009",
+                                        "tanggal_perbaikan": "2026-11-27 17:25:00",
+                                        "metode_perbaikan": "CnP",
+                                        "sheet_name": "PV",
+                                        "panjang": "8,6",
+                                        "lebar": "0,9",
+                                        "tebal": "0,088",
+                                        "team": "Mustika Infra Jaya",
+                                    }
+                                )
+                            }
+                        }
+                    ]
+                }
+
+        def fake_post(url, headers=None, json=None, timeout=None):
+            captured["body"] = json
+            return _Resp()
+
+        caption = "Kode: 261126PV009\nTanggal: 27 November 2026 17:25\nMetode: CnP\nPanjang: 8,6\nLebar: 0,9\nTebal: 0,088\nTeam: Mustika Infra Jaya"
+        with patch.object(settings, "VIKEY_API_KEY", "test-key"), patch(
+            "services.llm.requests.post", fake_post
+        ):
+            payload, err = extract_sla_data(_tiny_jpeg_bytes(), caption, "2026-11-27 17:25:00")
+
+        self.assertEqual(err, "")
+        self.assertEqual(payload.team, "Mustika Infra Jaya")
+        prompt = captured["body"]["messages"][0]["content"][0]["text"]
+        self.assertIn('"team"', prompt)
+        self.assertIn("Team: Mustika Infra Jaya", prompt)
 
 
 if __name__ == "__main__":

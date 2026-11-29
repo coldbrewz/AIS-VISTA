@@ -9,6 +9,7 @@ class SLAExtractionPayload(BaseModel):
     panjang: Union[str, float, int] = Field(default="", description="Panjang (Length) of repair, if provided in caption")
     lebar: Union[str, float, int] = Field(default="", description="Lebar (Width) of repair, if provided in caption")
     tebal: Union[str, float, int] = Field(default="", description="Tebal (Thickness) of repair, if provided in caption")
+    team: str = Field(default="", description="Team/Tim name from caption. Only used for PV (pavement) work.")
 
 
 class OpnameLineItem(BaseModel):

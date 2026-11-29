@@ -21,6 +21,7 @@ from services.message_utils import (
     extract_scan_opname_hint,
     has_xlsx_opname_trigger,
     normalize_opname_batch,
+    normalize_pv_team,
     parse_opname_date_str,
     reconcile_date_with_message_time,
     resolve_billing_cycle,
@@ -2922,7 +2923,11 @@ def process_message(message: dict):
                     if matched:
                         print(f"🔧 Auto-corrected PV Metode: '{val}' -> '{matched}'")
                         payload.metode_perbaikan = matched
-                
+
+                team_value = normalize_pv_team(payload.sheet_name, payload.team)
+                if team_value:
+                    print(f"👷 PV Team: '{team_value}'")
+
                 try:
                     parsed_dt = datetime.datetime.strptime(payload.tanggal_perbaikan, '%Y-%m-%d %H:%M:%S')
 
@@ -2977,7 +2982,8 @@ def process_message(message: dict):
                     metode=payload.metode_perbaikan,
                     panjang=str(payload.panjang).replace(",", ".") if payload.panjang else "",
                     lebar=str(payload.lebar).replace(",", ".") if payload.lebar else "",
-                    tebal=str(payload.tebal).replace(",", ".") if payload.tebal else ""
+                    tebal=str(payload.tebal).replace(",", ".") if payload.tebal else "",
+                    team=team_value
                 )
                 
                 print("✅ Success!")

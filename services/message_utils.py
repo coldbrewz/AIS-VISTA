@@ -116,6 +116,13 @@ def extract_kode_from_text(text: str) -> str | None:
     return match.group(1)
 
 
+def normalize_pv_team(sheet_name: str, team: str | None) -> str:
+    """Team is only recorded for PV (pavement) work; collapse caption whitespace."""
+    if (sheet_name or "").strip().upper() != "PV":
+        return ""
+    return " ".join((team or "").split())
+
+
 def resolve_media_download_url(message: dict, base_waha_url: str) -> str | None:
     media_url = _clean_string(message.get("mediaUrl"))
     if not media_url:

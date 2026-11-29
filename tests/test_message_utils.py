@@ -4,6 +4,7 @@ from services.message_utils import (
     extract_kode_from_text,
     extract_message_id,
     normalize_chat_id,
+    normalize_pv_team,
     resolve_media_download_url,
     resolve_reply_chat_id,
 )
@@ -99,6 +100,20 @@ class MessageUtilsTests(unittest.TestCase):
         reconciled, changed = reconcile_date_with_message_time(parsed_dt, msg_dt)
         self.assertFalse(changed)
         self.assertEqual(reconciled, parsed_dt)
+
+    def test_normalize_pv_team_collapses_whitespace(self):
+        self.assertEqual(
+            normalize_pv_team("PV", "  Mustika   Infra Jaya "),
+            "Mustika Infra Jaya",
+        )
+
+    def test_normalize_pv_team_drops_non_pv_sheets(self):
+        self.assertEqual(normalize_pv_team("GR", "Mustika Infra Jaya"), "")
+        self.assertEqual(normalize_pv_team("", "Mustika Infra Jaya"), "")
+
+    def test_normalize_pv_team_handles_missing_value(self):
+        self.assertEqual(normalize_pv_team("PV", None), "")
+        self.assertEqual(normalize_pv_team("pv", "Tim A"), "Tim A")
 
 
 if __name__ == "__main__":
