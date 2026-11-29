@@ -89,7 +89,7 @@ extract:
 
 extraction rules:
 - for panjang, lebar, tebal: extract the numbers precisely regardless of messy spacing, missing spaces, colons, commas, or typos (e.g., "Tebal:0,07" -> "0,07").
-- for team: extract the crew/team name from the caption after "Team:" or "Tim:" (e.g., "Team: Mustika Infra Jaya" -> "Mustika Infra Jaya"). ONLY do this when the sheet_name resolves to "PV". For every other sheet, output "".
+- for team: copy the crew name from the caption after "Team:" or "Tim:" exactly as written (keep the original vendor/company wording, spelling, and case; do NOT correct, translate, abbreviate, or match it against any vendor list). ONLY do this when the sheet_name resolves to "PV". For every other sheet, output "".
 - for metode_perbaikan:
   If the sheet_name is "PV", you MUST map the method to one of the following official values by correcting any typos or spelling variations:
   * "CnP"

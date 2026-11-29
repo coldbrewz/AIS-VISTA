@@ -116,8 +116,12 @@ def extract_kode_from_text(text: str) -> str | None:
     return match.group(1)
 
 
-def normalize_pv_team(sheet_name: str, team: str | None) -> str:
-    """Team is only recorded for PV (pavement) work; collapse caption whitespace."""
+def normalize_sla_team(sheet_name: str, team: str | None) -> str:
+    """SLA photo captions are free text: the team is taken as written.
+
+    It is never matched against vendor/roster lists (that strictness belongs to
+    the opname/tagihan flows). Team is only recorded for PV rows.
+    """
     if (sheet_name or "").strip().upper() != "PV":
         return ""
     return " ".join((team or "").split())

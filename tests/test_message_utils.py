@@ -4,7 +4,7 @@ from services.message_utils import (
     extract_kode_from_text,
     extract_message_id,
     normalize_chat_id,
-    normalize_pv_team,
+    normalize_sla_team,
     resolve_media_download_url,
     resolve_reply_chat_id,
 )
@@ -101,19 +101,26 @@ class MessageUtilsTests(unittest.TestCase):
         self.assertFalse(changed)
         self.assertEqual(reconciled, parsed_dt)
 
-    def test_normalize_pv_team_collapses_whitespace(self):
+    def test_normalize_sla_team_collapses_whitespace(self):
         self.assertEqual(
-            normalize_pv_team("PV", "  Mustika   Infra Jaya "),
+            normalize_sla_team("PV", "  Mustika   Infra Jaya "),
             "Mustika Infra Jaya",
         )
 
-    def test_normalize_pv_team_drops_non_pv_sheets(self):
-        self.assertEqual(normalize_pv_team("GR", "Mustika Infra Jaya"), "")
-        self.assertEqual(normalize_pv_team("", "Mustika Infra Jaya"), "")
+    def test_normalize_sla_team_drops_non_pv_sheets(self):
+        self.assertEqual(normalize_sla_team("GR", "Mustika Infra Jaya"), "")
+        self.assertEqual(normalize_sla_team("", "Mustika Infra Jaya"), "")
 
-    def test_normalize_pv_team_handles_missing_value(self):
-        self.assertEqual(normalize_pv_team("PV", None), "")
-        self.assertEqual(normalize_pv_team("pv", "Tim A"), "Tim A")
+    def test_normalize_sla_team_handles_missing_value(self):
+        self.assertEqual(normalize_sla_team("PV", None), "")
+        self.assertEqual(normalize_sla_team("pv", "Tim A"), "Tim A")
+
+    def test_normalize_sla_team_keeps_unknown_vendor_as_written(self):
+        self.assertEqual(
+            normalize_sla_team("PV", "PT. Sinar Jaya Abadi (Team B)"),
+            "PT. Sinar Jaya Abadi (Team B)",
+        )
+        self.assertEqual(normalize_sla_team("PV", "mij"), "mij")
 
 
 if __name__ == "__main__":

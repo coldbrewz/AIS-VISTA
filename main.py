@@ -21,7 +21,7 @@ from services.message_utils import (
     extract_scan_opname_hint,
     has_xlsx_opname_trigger,
     normalize_opname_batch,
-    normalize_pv_team,
+    normalize_sla_team,
     parse_opname_date_str,
     reconcile_date_with_message_time,
     resolve_billing_cycle,
@@ -2924,7 +2924,7 @@ def process_message(message: dict):
                         print(f"🔧 Auto-corrected PV Metode: '{val}' -> '{matched}'")
                         payload.metode_perbaikan = matched
 
-                team_value = normalize_pv_team(payload.sheet_name, payload.team)
+                team_value = normalize_sla_team(payload.sheet_name, payload.team)
                 if team_value:
                     print(f"👷 PV Team: '{team_value}'")
 
@@ -2987,7 +2987,10 @@ def process_message(message: dict):
                 )
                 
                 print("✅ Success!")
-                send_whatsapp_message(reply_chat_id, f"✅ Update SLA berhasil!\nKode: {payload.kode}", session)
+                success_msg = f"✅ Update SLA berhasil!\nKode: {payload.kode}"
+                if team_value:
+                    success_msg += f"\nTeam: {team_value}"
+                send_whatsapp_message(reply_chat_id, success_msg, session)
                 
                 # Log successful update into daily_updates tracking
                 try:
