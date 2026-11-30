@@ -1278,11 +1278,14 @@ def handle_arsip_command(reply_chat_id: str, body_text: str, session: str) -> No
     for f_name, src_type, sl_id, item_id, web_url in rows:
         fname = os.path.basename(f_name or f"{sl_id}.xlsx")
         ext = os.path.splitext(fname)[1].lower()
-        mime = (
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            if ext == ".xlsx"
-            else ("application/pdf" if ext == ".pdf" else "image/jpeg")
-        )
+        if ext == ".xlsx":
+            mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        elif ext == ".xlsm":
+            mime = "application/vnd.ms-excel.sheet.macroEnabled.12"
+        elif ext == ".pdf":
+            mime = "application/pdf"
+        else:
+            mime = "image/jpeg"
         link_line = f"\n🔗 {web_url}" if web_url else ""
         if item_id:
             try:
@@ -1742,7 +1745,11 @@ def process_opname_xlsx_message(
     total_rows = sum(len(s.entries) for s in res.slots)
     print(f"[Opname XLSX] Parsed {len(res.slots)} slot(s), {total_rows} row(s) -> archiving to OneDrive...")
     arch_name = filename or f"{first_sl.slot_id}.xlsx"
-    xlsx_mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    xlsx_mime = (
+        "application/vnd.ms-excel.sheet.macroEnabled.12"
+        if arch_name.lower().endswith(".xlsm")
+        else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
     try:
         xlsx_arch_info = _archive_opname_file_to_onedrive(
             first_sl.cycle_key, first_sl.aset, arch_name, file_bytes, xlsx_mime
@@ -2747,8 +2754,9 @@ def process_message(message: dict):
     is_xlsx_file = bool(
         message.get("hasMedia")
         and (
-            media_filename.lower().endswith(".xlsx")
-            or "spreadsheetml" in media_mimetype
+            media_filename.lower().endswith((".xlsx", ".xlsm"))
+            or "spreadsheetml" in media_mimetype.lower()
+            or "sheet.macroenabled" in media_mimetype.lower()
         )
     )
     is_xlsx_opname = is_xlsx_file and has_xlsx_opname_trigger(body)

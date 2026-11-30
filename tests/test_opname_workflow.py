@@ -1578,6 +1578,139 @@ class OpnameWorkflowTests(unittest.TestCase):
             self.assertEqual(mockup_res.errors, [])
             self.assertEqual(sum(len(s.entries) for s in mockup_res.slots), 223)
 
+    @patch("main.download_file_from_onedrive")
+    @patch("main.upload_file_to_onedrive", return_value=("OD_ITM_XLSM", "https://1drv.ms/u/ARC_XLSM"))
+    @patch("main.replace_opname_slot_rows", return_value=(0, 1))
+    @patch("main.ensure_monthly_opname_workbook", return_value=("DRV1", "ITM_AGT", "https://1drv.ms/x/AGT"))
+    @patch("main.send_whatsapp_document")
+    @patch("main.send_whatsapp_message")
+    def test_xlsm_legacy_workbook_upload_routed_and_parsed(
+        self,
+        mock_send,
+        mock_send_doc,
+        mock_ensure,
+        mock_replace,
+        mock_upload_arc,
+        mock_dl_arc,
+    ):
+        headers = [
+            "No.",
+            "Tanggal Pekerjaan",
+            "Tanggal Temuan",
+            "STA / KM",
+            "Jalur",
+            "Lajur",
+            "KODE",
+            "Item / Keyword RAB",
+            "P",
+            "L",
+            "T",
+            "Jml",
+            "Vol. Vendor",
+            "Vol. Opname",
+            "Satuan",
+            "Baik",
+            "Tdk Baik",
+            "Keterangan",
+        ]
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "AGT"
+        ws.cell(7, 2, "Wilayah:")
+        ws.cell(7, 4, "W1")
+        ws.cell(7, 5, "Vendor:")
+        ws.cell(7, 6, "MIJ")
+        ws.cell(7, 8, "Opname Ke-:")
+        # Leave J7 (10) and K7 (11) empty so "Dari Tgl:" in L7 (12) does not leak into Opname Ke-
+        ws.cell(7, 12, "Dari Tgl:")
+        ws.cell(7, 14, datetime.date(2026, 7, 26))
+        ws.cell(7, 16, "Sampai:")
+        ws.cell(7, 18, datetime.date(2026, 7, 31))
+        for i, h in enumerate(headers):
+            ws.cell(10, 2 + i, h)
+        ws.cell(11, 2, 1)
+        ws.cell(11, 3, datetime.date(2026, 7, 27))
+        ws.cell(11, 5, "KM 40+100")
+        ws.cell(11, 9, "Permanen")
+        ws.cell(11, 10, 2.0)
+        ws.cell(11, 11, 1.0)
+        ws.cell(11, 12, 0.05)
+        ws.cell(11, 14, 0.1)
+        ws.cell(11, 16, "m3")
+        ws.cell(11, 17, 1)
+        ws.cell(12, 2, "TOTAL PEMERIKSAAN")
+
+        ws_boq = wb.create_sheet("DAFTAR_BOQ")
+        for idx_b, it in enumerate(PV_ITEMS, start=2):
+            ws_boq.cell(idx_b, 1, it.keyword)
+            ws_boq.cell(idx_b, 2, it.item_key)
+        ws_boq.cell(1, 7, "PV")
+        ws_boq.cell(2, 7, "W1")
+        ws_boq.cell(3, 7, "MIJ")
+
+        buf = io.BytesIO()
+        wb.save(buf)
+        xlsm_bytes = buf.getvalue()
+        mock_dl_arc.return_value = xlsm_bytes
+
+        with patch("main._extract_image_bytes_from_message", return_value=xlsm_bytes):
+            main.process_message(
+                {
+                    "id": {"_serialized": "false_628111@c.us_XLSM1"},
+                    "from": "628111@c.us",
+                    "hasMedia": True,
+                    "body": "Opname",
+                    "media": {
+                        "filename": "PV_W1_MIJ_2026.xlsm",
+                        "mimetype": "application/vnd.ms-excel.sheet.macroEnabled.12",
+                    },
+                    "_session": "default",
+                }
+            )
+        mock_ensure.assert_called_once_with(settings.OPNAME_EXCEL_SHARE_LINK, 8, 2026)
+        mock_upload_arc.assert_called_once()
+        self.assertEqual(
+            mock_upload_arc.call_args.kwargs["content_type"],
+            "application/vnd.ms-excel.sheet.macroEnabled.12",
+        )
+        mock_replace.assert_called_once()
+        self.assertEqual(mock_replace.call_args[0][2], "XLS-2608-PV-W1-MIJ-FULL")
+        self.assertEqual(len(mock_replace.call_args[0][3]), 1)
+
+        with patch("main._extract_image_bytes_from_message", return_value=xlsm_bytes):
+            main.process_message(
+                {
+                    "id": {"_serialized": "false_628111@c.us_ARSIP_XLSM"},
+                    "from": "628111@c.us",
+                    "hasMedia": False,
+                    "body": "/arsip XLS-2608-PV-W1-MIJ-FULL",
+                    "_session": "default",
+                }
+            )
+        mock_send_doc.assert_called_once()
+        self.assertEqual(mock_send_doc.call_args[0][2], "PV_W1_MIJ_2026.xlsm")
+        self.assertEqual(
+            mock_send_doc.call_args[1]["mimetype"],
+            "application/vnd.ms-excel.sheet.macroEnabled.12",
+        )
+
+        legacy_mockup = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+            "Opname - Tagihan",
+            "Mockup_Trial_PV_W1_MIJ_Agustus_2026_Legacy.xlsm",
+        )
+        if os.path.exists(legacy_mockup):
+            with open(legacy_mockup, "rb") as fh:
+                legacy_res = parse_standard_opname_xlsx(
+                    fh.read(),
+                    filename="Mockup_Trial_PV_W1_MIJ_Agustus_2026_Legacy.xlsm",
+                )
+            self.assertTrue(legacy_res.is_standard_form)
+            self.assertEqual(legacy_res.errors, [])
+            self.assertEqual(len(legacy_res.slots), 1)
+            self.assertEqual(legacy_res.slots[0].slot_id, "XLS-2608-PV-W1-MIJ-FULL")
+            self.assertEqual(sum(len(s.entries) for s in legacy_res.slots), 223)
+
 
 if __name__ == "__main__":
     unittest.main()
