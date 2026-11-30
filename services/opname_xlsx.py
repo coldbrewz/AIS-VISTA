@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime
 import io
+import math
 import re
 from typing import Any, Optional
 
@@ -86,14 +87,16 @@ def to_float_num(val: Any) -> float | None:
     if val is None or isinstance(val, bool):
         return None
     if isinstance(val, (int, float)):
-        return float(val)
+        num = float(val)
+        return num if math.isfinite(num) else None
     if isinstance(val, str):
         s = val.strip()
         if not s or s == "-" or s.startswith("="):
             return None
         s = s.replace(",", ".")
         try:
-            return float(s)
+            num = float(s)
+            return num if math.isfinite(num) else None
         except ValueError:
             return None
     return None

@@ -1,8 +1,23 @@
 waha_sessions/
+waha_sessions_gows/
+waha-core/
+waha-local/
 .git/
+.qoder/
 __pycache__/
 *.pyc
 .env
+.env.bak*
+*.bak
+*.bak-*
+*.key
+*opencode-config*
+credentials.json
 token_cache.bin
 processed_messages.db
 *.log
+logs/
+qr.png
+Data Source/
+test image/
+usage/

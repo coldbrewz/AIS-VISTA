@@ -1,6 +1,6 @@
 from datetime import date, datetime
 import re
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from services.opname_catalog import normalize_asset_code
 
@@ -128,6 +128,7 @@ def normalize_sla_team(sheet_name: str, team: str | None) -> str:
 
 
 def resolve_media_download_url(message: dict, base_waha_url: str) -> str | None:
+    base_waha = (base_waha_url or "").strip().rstrip("/")
     media_url = _clean_string(message.get("mediaUrl"))
     if not media_url:
         media = message.get("media")
@@ -136,16 +137,24 @@ def resolve_media_download_url(message: dict, base_waha_url: str) -> str | None:
 
     if media_url:
         parsed_url = urlparse(media_url)
-        if parsed_url.scheme and parsed_url.netloc:
-            return f"{base_waha_url}{parsed_url.path}" if parsed_url.path else media_url
-        return media_url
+        if parsed_url.scheme and parsed_url.scheme not in ("http", "https"):
+            return None
+        if not parsed_url.scheme and parsed_url.netloc:
+            return None
+        path = parsed_url.path or ""
+        if not path.startswith("/api/") or ".." in path.split("/"):
+            return None
+        return f"{base_waha}{path}" if base_waha else None
 
     message_id = extract_message_id(message)
-    if not message_id:
+    if not message_id or not base_waha:
         return None
 
     session = _clean_string(message.get("_session")) or "default"
-    return f"{base_waha_url}/api/{session}/messages/{message_id}/download"
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", session):
+        session = "default"
+    safe_id = quote(message_id, safe="@._-:")
+    return f"{base_waha}/api/{session}/messages/{safe_id}/download"
 
 
 def reconcile_date_with_message_time(

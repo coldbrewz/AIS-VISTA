@@ -779,3 +779,139 @@ class OpnameWebTests(unittest.TestCase):
         ).fetchall()
         conn.close()
         self.assertEqual(defer_rows, [("XLS-2608-PV-W1-MIJ-OP1", "II.2", "KM 48+100", "PENDING")])
+
+    def test_review_page_hides_dashboard_token_for_record_token(self):
+        scan_id = "SCAN-261130-SEC1"
+        dash_tok = make_opname_token("DASHBOARD")
+        scan_tok = make_opname_token(scan_id)
+
+        rec_resp = self.client.get(f"/review/{scan_id}?token={scan_tok}")
+        self.assertEqual(rec_resp.status_code, 200)
+        self.assertNotIn(dash_tok, rec_resp.text)
+        self.assertNotIn("/opname?token=", rec_resp.text)
+
+        dash_resp = self.client.get(f"/review/{scan_id}?token={dash_tok}")
+        self.assertEqual(dash_resp.status_code, 200)
+        self.assertIn(f"/opname?token={dash_tok}", dash_resp.text)
+
+    @patch("main.upload_file_to_onedrive", return_value=("OD_SEC_XLS", "https://1drv.ms/u/SEC_XLS"))
+    @patch("main.replace_opname_slot_rows", return_value=(0, 1))
+    @patch("main.ensure_monthly_opname_workbook", return_value=("DRV1", "ITM_NOV", "https://1drv.ms/x/NOV"))
+    @patch("main.send_whatsapp_message")
+    def test_save_review_rejects_scope_override_sibling_slot_confirmed_pending_and_nonfinite(
+        self,
+        mock_send,
+        mock_ensure,
+        mock_replace,
+        mock_upload_arc,
+    ):
+        slot_m1 = "XLS-2611-PV-W1-MIJ-M1"
+        slot_m2 = "XLS-2611-PV-W1-MIJ-M2"
+        scan_conf = "SCAN-261130-CONF1"
+        now_s = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        base_entry = {
+            "tanggal": "2026-11-10",
+            "kode_temuan": "101126PV001",
+            "lokasi": "KM 45+200",
+            "jalur": "A",
+            "lajur": "L1",
+            "item_key": "II.1",
+            "volume": 0.25,
+        }
+        conn = sqlite3.connect(self.db_path)
+        for sid, wk in ((slot_m1, "M1"), (slot_m2, "M2")):
+            sl_obj = {
+                "slot_id": sid,
+                "cycle_key": "2026-11",
+                "aset": "PV",
+                "wilayah": "W1",
+                "vendor": "MIJ",
+                "minggu": wk,
+                "entries": [dict(base_entry, wilayah="W1", vendor="MIJ", minggu=wk, keyword="Permanen", satuan="m3")],
+            }
+            conn.execute(
+                "INSERT INTO opname_slots (slot_id, cycle_key, aset, wilayah, vendor, minggu, payload_json, status, updated_at) VALUES (?, '2026-11', 'PV', 'W1', 'MIJ', ?, ?, 'ACTIVE', ?)",
+                (sid, wk, main.json.dumps(sl_obj), now_s),
+            )
+        conn.execute(
+            "INSERT INTO opname_pending (pending_id, kind, aset, payload_json, xlsx_path, source_path, warnings_text, status, created_at) VALUES (?, 'SCAN_OCR', 'PV', ?, '{}', '{}', '', 'CONFIRMED', ?)",
+            (scan_conf, main.json.dumps([{"slot_id": slot_m2, "wilayah": "W1", "vendor": "MIJ", "cycle_key": "2026-11", "minggu": "M2", "entries": [dict(base_entry)]}]), now_s),
+        )
+        conn.commit()
+        conn.close()
+
+        tok_m1 = make_opname_token(slot_m1)
+        tok_conf = make_opname_token(scan_conf)
+
+        # Reject non-finite float values before any write
+        nan_resp = self.client.post(
+            f"/api/opname/review/{slot_m1}/save?token={tok_m1}",
+            json={
+                "aset": "PV",
+                "wilayah": "W1",
+                "vendor": "MIJ",
+                "minggu": "M1",
+                "entries": [dict(base_entry, vol_vendor="NaN")],
+            },
+        )
+        self.assertEqual(nan_resp.status_code, 422)
+
+        # Reject cross-asset / cross-vendor scope change from a single-slot token
+        scope_resp = self.client.post(
+            f"/api/opname/review/{slot_m1}/save?token={tok_m1}",
+            json={
+                "aset": "GR",
+                "wilayah": "W2",
+                "vendor": "ATLA",
+                "minggu": "M1",
+                "entries": [dict(base_entry, lokasi="KM 70+000")],
+            },
+        )
+        self.assertEqual(scope_resp.status_code, 403)
+
+        # Reject overwriting another already-ACTIVE slot via single-slot token
+        sibling_resp = self.client.post(
+            f"/api/opname/review/{slot_m1}/save?token={tok_m1}",
+            json={
+                "aset": "PV",
+                "wilayah": "W1",
+                "vendor": "MIJ",
+                "minggu": "M2",
+                "entries": [base_entry],
+            },
+        )
+        self.assertEqual(sibling_resp.status_code, 409)
+
+        # Reject re-saving a CONFIRMED pending scan
+        conf_resp = self.client.post(
+            f"/api/opname/review/{scan_conf}/save?token={tok_conf}",
+            json={
+                "aset": "PV",
+                "wilayah": "W1",
+                "vendor": "MIJ",
+                "minggu": "M2",
+                "entries": [base_entry],
+            },
+        )
+        self.assertEqual(conf_resp.status_code, 409)
+        mock_replace.assert_not_called()
+
+    def test_logs_endpoint_requires_dashboard_token_and_positive_lines(self):
+        dash_tok = make_opname_token("DASHBOARD")
+        scan_tok = make_opname_token("SCAN-261130-LOGS")
+
+        self.assertEqual(self.client.get("/logs").status_code, 403)
+        self.assertEqual(self.client.get("/logs?token=wrong").status_code, 403)
+        self.assertEqual(self.client.get(f"/logs?token={scan_tok}").status_code, 403)
+        self.assertEqual(self.client.get(f"/logs?token={dash_tok}&lines=0").status_code, 422)
+
+        orig_cwd = os.getcwd()
+        try:
+            os.chdir(self.tmpdir.name)
+            with open("vista_bot.log", "w", encoding="utf-8") as fh:
+                fh.write("line1\nline2\n")
+            ok_resp = self.client.get(f"/logs?token={dash_tok}&lines=1")
+            self.assertEqual(ok_resp.status_code, 200)
+            self.assertEqual(ok_resp.text, "line2\n")
+        finally:
+            os.chdir(orig_cwd)

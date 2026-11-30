@@ -5,6 +5,7 @@ import datetime
 import hashlib
 import hmac
 import json
+import math
 import re
 import sqlite3
 from typing import Any, Callable
@@ -107,13 +108,15 @@ def _to_opt_float(val: Any) -> tuple[bool, float | None]:
     if isinstance(val, bool):
         return False, None
     if isinstance(val, (int, float)):
-        return True, float(val)
+        num = float(val)
+        return (True, num) if math.isfinite(num) else (False, None)
     if isinstance(val, str):
         s = val.strip().replace(",", ".")
         if not s:
             return True, None
         try:
-            return True, float(s)
+            num = float(s)
+            return (True, num) if math.isfinite(num) else (False, None)
         except ValueError:
             return False, None
     return False, None
@@ -141,7 +144,7 @@ def _load_record(db_path: str, record_id: str) -> dict[str, Any] | None:
             SELECT pending_id, kind, aset, payload_json, xlsx_path, source_path, warnings_text,
                    status, created_at, COALESCE(reply_chat_id, ''), COALESCE(session, 'default'), COALESCE(sender_label, '')
             FROM opname_pending
-            WHERE UPPER(pending_id) = ?
+            WHERE UPPER(pending_id) = ? AND COALESCE(status, 'PENDING') != 'VOID'
             """,
             (rid,),
         ).fetchone()
@@ -792,7 +795,8 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
                 content=render_forbidden_page_html("Token review tidak valid."),
                 status_code=403,
             )
-        dash_url = f"/opname?token={make_opname_token('DASHBOARD')}"
+        is_dashboard = hmac.compare_digest((token or "").strip(), make_opname_token("DASHBOARD"))
+        dash_url = f"/opname?token={make_opname_token('DASHBOARD')}" if is_dashboard else ""
         return HTMLResponse(content=render_review_page_html(rid, token, dash_url))
 
     @router.get("/api/opname/review/{record_id}")
@@ -896,6 +900,53 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
             headers={"X-PDF-Pages": "1", "Cache-Control": "no-store"},
         )
 
+    def _enforce_record_save_scope(
+        db_path: str,
+        rid: str,
+        record: dict[str, Any],
+        slots_data: list[dict[str, Any]],
+    ) -> None:
+        exp_aset = str(record.get("aset") or "").strip().upper()
+        exp_wil = str(record.get("wilayah") or "").strip().upper()
+        exp_vend = str(record.get("vendor") or "").strip().upper()
+        exp_cycle = str(record.get("cycle_key") or "").strip()
+
+        target_sids: list[str] = []
+        for sl in slots_data:
+            sl_aset = str(sl.get("aset") or "").strip().upper()
+            sl_wil = str(sl.get("wilayah") or "").strip().upper()
+            sl_vend = str(sl.get("vendor") or "").strip().upper()
+            sl_cycle = str(sl.get("cycle_key") or "").strip()
+            if (
+                (exp_aset and sl_aset != exp_aset)
+                or (exp_wil and sl_wil != exp_wil)
+                or (exp_vend and sl_vend != exp_vend)
+                or (exp_cycle and sl_cycle != exp_cycle)
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Token record tidak diizinkan mengubah aset, wilayah, vendor, atau siklus.",
+                )
+            sid = str(sl.get("slot_id") or "").strip().upper()
+            if sid and sid != rid:
+                target_sids.append(sid)
+
+        if record.get("record_type") == "SLOT" and target_sids:
+            conn = sqlite3.connect(db_path)
+            try:
+                for sid in target_sids:
+                    row = conn.execute(
+                        "SELECT 1 FROM opname_slots WHERE UPPER(slot_id) = ? AND status = 'ACTIVE'",
+                        (sid,),
+                    ).fetchone()
+                    if row:
+                        raise HTTPException(
+                            status_code=409,
+                            detail="Slot target sudah aktif; gunakan token dashboard untuk menimpa slot lain.",
+                        )
+            finally:
+                conn.close()
+
     @router.post("/api/opname/review/{record_id}/save")
     async def api_save_review(record_id: str, request: Request, token: str = Query("")):
         rid = (record_id or "").strip().upper()
@@ -909,6 +960,13 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
                 status_code=404,
                 detail=f"Data '{rid}' tidak ditemukan atau sudah dibatalkan.",
             )
+        if record["record_type"] == "PENDING" and record["status"] != "PENDING":
+            raise HTTPException(
+                status_code=409,
+                detail="Data pending ini sudah dikonfirmasi atau dibatalkan.",
+            )
+
+        is_dashboard = hmac.compare_digest((token or "").strip(), make_opname_token("DASHBOARD"))
 
         try:
             body = await request.json()
@@ -917,7 +975,9 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
         if not isinstance(body, dict):
             raise HTTPException(status_code=400, detail="Payload JSON harus berupa objek.")
 
-        if not body.get("aset"):
+        if not is_dashboard:
+            body["aset"] = record["aset"]
+        elif not body.get("aset"):
             body["aset"] = record["aset"]
 
         print(f"[Opname Web] Saving {rid} ({record['record_type']}) | rows={len(body.get('entries') or [])}")
@@ -931,6 +991,9 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
                     "errors": errors,
                 },
             )
+
+        if not is_dashboard:
+            _enforce_record_save_scope(db_path, rid, record, slots_data)
 
         first_slot = slots_data[0]
         aset = first_slot["aset"]
@@ -971,17 +1034,6 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
                     record["cycle_key"],
                     deps["delete_slot_rows"],
                 )
-            elif record["record_type"] == "PENDING" and record["status"] == "CONFIRMED":
-                for prev_sl in record.get("slots") or []:
-                    prev_sid = str(prev_sl.get("slot_id") or "").strip().upper()
-                    if prev_sid and prev_sid not in new_slot_ids:
-                        _cleanup_replaced_slot(
-                            db_path,
-                            prev_sid,
-                            str(prev_sl.get("aset") or record["aset"]),
-                            str(prev_sl.get("cycle_key") or ""),
-                            deps["delete_slot_rows"],
-                        )
         except Exception as del_err:
             print(f"[Opname Web] Cleanup old slot failed for {rid}: {del_err}")
             raise HTTPException(

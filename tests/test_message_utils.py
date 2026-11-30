@@ -122,6 +122,12 @@ class MessageUtilsTests(unittest.TestCase):
         )
         self.assertEqual(normalize_sla_team("PV", "mij"), "mij")
 
+    def test_resolve_media_download_url_blocks_ssrf_and_external_paths(self):
+        self.assertIsNone(resolve_media_download_url({"mediaUrl": "http://169.254.169.254"}, "http://waha:3000"))
+        self.assertIsNone(resolve_media_download_url({"mediaUrl": "http://attacker.example/steal"}, "http://waha:3000"))
+        self.assertIsNone(resolve_media_download_url({"mediaUrl": "//attacker.example/api/files/x.jpg"}, "http://waha:3000"))
+        self.assertIsNone(resolve_media_download_url({"mediaUrl": "http://waha:3000/api/../secret"}, "http://waha:3000"))
+
 
 if __name__ == "__main__":
     unittest.main()

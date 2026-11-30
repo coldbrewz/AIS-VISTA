@@ -6,6 +6,8 @@ from config import settings
 import asyncio
 import imaplib
 import email
+from email.utils import parseaddr
+import time
 import requests
 
 def send_qr_email(screenshot_bytes: bytes, custom_subject: str = None, custom_body: str = None):
@@ -38,12 +40,16 @@ def send_qr_email(screenshot_bytes: bytes, custom_subject: str = None, custom_bo
     except Exception as e:
         print(f"Failed to send QR email: {e}")
 
+QR_COOLDOWN_SECONDS = 30
+
 async def email_poller():
     if not settings.SMTP_SENDER or not settings.SMTP_PASSWORD:
         print("EMAIL POLLER: SMTP credentials missing. Poller disabled.")
         return
         
     headers = {"X-Api-Key": settings.WAHA_API_KEY}
+    last_qr_sent = 0.0
+    expected_sender = settings.ALERT_EMAIL.strip().lower()
     print("EMAIL POLLER: Started listening for 'QR' email replies...")
     
     while True:
@@ -59,10 +65,16 @@ async def email_poller():
                     if status == "OK":
                         msg = email.message_from_bytes(data[0][1])
                         subject = str(msg.get("Subject", "")).lower()
-                        sender = str(msg.get("From", "")).lower()
+                        _, parsed_sender = parseaddr(str(msg.get("From", "")))
+                        parsed_sender = parsed_sender.strip().lower()
                         
-                        # Only respond to our own ALERT_EMAIL
-                        if "qr" in subject and settings.ALERT_EMAIL.lower() in sender:
+                        # Require exact address match on From and apply QR fetch cooldown
+                        if (
+                            "qr" in subject
+                            and expected_sender
+                            and parsed_sender == expected_sender
+                            and (time.monotonic() - last_qr_sent) >= QR_COOLDOWN_SECONDS
+                        ):
                             print("EMAIL POLLER: Received QR request via email reply!")
                             # FIX #12: Use native QR endpoint (same as watchdog), not screenshot
                             # The screenshot endpoint returns a full browser page requiring a crop hack
@@ -75,6 +87,7 @@ async def email_poller():
                                 timeout=15
                             )
                             if qr_resp.status_code == 200 and 'image' in qr_resp.headers.get('Content-Type', ''):
+                                last_qr_sent = time.monotonic()
                                 await asyncio.to_thread(
                                     send_qr_email, 
                                     qr_resp.content, 

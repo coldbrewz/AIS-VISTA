@@ -17,3 +17,7 @@ logs/
 .env.bak*
 *.bak
 *.bak-*
+*.key
+*opencode-config*
+waha_sessions_gows/
+qr.png

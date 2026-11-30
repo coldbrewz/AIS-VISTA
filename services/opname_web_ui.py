@@ -379,6 +379,8 @@ def render_forbidden_page_html(message: str) -> str:
 def render_review_page_html(record_id: str, token: str, dashboard_url: str) -> str:
     safe_id_html = html.escape(record_id)
     safe_dash_html = html.escape(dashboard_url)
+    topbar_dash_link = f'<a class="btn btn-sm" href="{safe_dash_html}">&larr; Daftar Slot</a>' if safe_dash_html else ""
+    error_dash_link = f'<a class="btn" href="{safe_dash_html}">Buka Daftar Slot</a>' if safe_dash_html else ""
     js_id = _js_safe(record_id)
     js_token = _js_safe(token)
 
@@ -892,7 +894,7 @@ main.review-main {{
     <header class="topbar">
         <div class="topbar-inner">
             <div class="topbar-left">
-                <a class="btn btn-sm" href="{safe_dash_html}">&larr; Daftar Slot</a>
+                {topbar_dash_link}
                 <div class="topbar-title-group">
                     <h1 id="pageTitle">Review Opname <span class="mono">{safe_id_html}</span></h1>
                     <div class="topbar-sub" id="pageSub">Memuat detail formulir...</div>
@@ -913,7 +915,7 @@ main.review-main {{
             <p id="errorStateMsg" style="color: var(--err-text);">Terjadi kesalahan saat membaca data dari server.</p>
             <div style="display: flex; flex-wrap: wrap; gap: 10px;">
                 <button type="button" class="btn" id="retryLoadBtn">Muat Ulang</button>
-                <a class="btn" href="{safe_dash_html}">Buka Daftar Slot</a>
+                {error_dash_link}
             </div>
         </div>
 

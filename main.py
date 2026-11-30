@@ -72,6 +72,7 @@ from services.opname_web import (
     build_review_url,
     create_opname_web_router,
     make_opname_token,
+    verify_opname_token,
 )
 from services.opname_web_ui import (
     render_console_page_html,
@@ -1351,6 +1352,22 @@ def handle_undo_command(reply_chat_id: str, body_text: str, session: str):
             "UPDATE opname_slots SET status = 'VOID', updated_at = ? WHERE UPPER(slot_id) = ?",
             (datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), opname_id),
         )
+        for p_id, p_json in c.execute(
+            "SELECT pending_id, payload_json FROM opname_pending WHERE status = 'CONFIRMED'"
+        ).fetchall():
+            try:
+                p_slots = json.loads(p_json or "[]")
+            except Exception:
+                p_slots = []
+            if isinstance(p_slots, list) and any(
+                str(sl.get("slot_id") or "").strip().upper() == opname_id
+                for sl in p_slots
+                if isinstance(sl, dict)
+            ):
+                c.execute(
+                    "UPDATE opname_pending SET status = 'VOID' WHERE pending_id = ?",
+                    (p_id,),
+                )
         conn.commit()
         conn.close()
         print(f"[Opname /undo] Voided {opname_id} in {table_name} (deleted={deleted})")
@@ -3054,14 +3071,15 @@ def favicon_file():
 @app.get("/", response_class=HTMLResponse)
 def read_root(request: Request):
     host = request.headers.get("host", "")
+    dash_tok = make_opname_token("DASHBOARD")
     if "astrainfrasolutions.id" in host:
         waha_url = "https://waha.astrainfrasolutions.id"
-        logs_url = "/logs"
+        logs_url = f"/logs?token={dash_tok}"
         guide_url = "/guide"
     else:
         ip_only = host.split(":")[0] if host else "129.225.9.167"
         waha_url = settings.WAHA_PUBLIC_URL or f"http://{ip_only}:3000"
-        logs_url = "/logs"
+        logs_url = f"/logs?token={dash_tok}"
         guide_url = "/guide"
 
     opname_excel_link = settings.OPNAME_EXCEL_SHARE_LINK or "#"
@@ -3162,13 +3180,18 @@ def get_guide(request: Request):
     return HTMLResponse(content=render_guide_page_html(waha_dash_link, opname_editor_url))
 
 @app.get("/logs")
-def get_logs(lines: int = 200):
+def get_logs(token: str = Query(""), lines: int = Query(200, ge=1, le=2000)):
+    if not verify_opname_token("DASHBOARD", token):
+        raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
     try:
         with open("vista_bot.log", "r", encoding="utf-8") as f:
             all_lines = f.readlines()
         return Response(content="".join(all_lines[-lines:]), media_type="text/plain")
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="File log tidak ditemukan.")
     except Exception as e:
-        return {"error": str(e)}
+        print(f"Error reading vista_bot.log: {e}")
+        raise HTTPException(status_code=500, detail="Gagal membaca file log.")
 
 @app.post("/webhook")
 async def webhook_event(request: Request, background_tasks: BackgroundTasks):
