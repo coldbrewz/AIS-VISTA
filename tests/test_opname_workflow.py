@@ -1499,6 +1499,85 @@ class OpnameWorkflowTests(unittest.TestCase):
         conn.close()
         self.assertEqual(resolved_status, "RESOLVED")
 
+    def test_cetak_sheet_skipped_without_double_counting(self):
+        headers = [
+            "No.",
+            "Tanggal Pekerjaan",
+            "Tanggal Temuan",
+            "STA / KM",
+            "Jalur",
+            "Lajur",
+            "KODE",
+            "Item / Keyword RAB",
+            "P",
+            "L",
+            "T",
+            "Jml",
+            "Vol. Vendor",
+            "Vol. Opname",
+            "Satuan",
+            "Baik",
+            "Tdk Baik",
+            "Keterangan",
+        ]
+        wb = openpyxl.Workbook()
+        ws_agt = wb.active
+        ws_agt.title = "AGT"
+        ws_cetak = wb.create_sheet("CETAK")
+
+        for ws in (ws_agt, ws_cetak):
+            ws.cell(7, 2, "Wilayah:")
+            ws.cell(7, 4, "W1")
+            ws.cell(7, 5, "Vendor:")
+            ws.cell(7, 6, "MIJ")
+            for i, h in enumerate(headers):
+                ws.cell(10, 2 + i, h)
+            for idx_row, sta in enumerate(("KM 40+100", "KM 41+200"), start=1):
+                r = 10 + idx_row
+                ws.cell(r, 2, idx_row)
+                ws.cell(r, 3, datetime.date(2026, 7, 27))
+                ws.cell(r, 5, sta)
+                ws.cell(r, 9, "Permanen")
+                ws.cell(r, 10, 2.0)
+                ws.cell(r, 11, 1.0)
+                ws.cell(r, 12, 0.05)
+                ws.cell(r, 14, 0.1)
+                ws.cell(r, 16, "m3")
+                ws.cell(r, 17, 1)
+            ws.cell(13, 2, "TOTAL PEMERIKSAAN")
+
+        ws_boq = wb.create_sheet("DAFTAR_BOQ")
+        for idx_b, it in enumerate(PV_ITEMS, start=2):
+            ws_boq.cell(idx_b, 1, it.keyword)
+            ws_boq.cell(idx_b, 2, it.item_key)
+        ws_boq.cell(1, 7, "PV")
+        ws_boq.cell(2, 7, "W1")
+        ws_boq.cell(3, 7, "MIJ")
+
+        buf = io.BytesIO()
+        wb.save(buf)
+        res = parse_standard_opname_xlsx(buf.getvalue(), filename="PV_W1_MIJ_2026.xlsx")
+        self.assertTrue(res.is_standard_form)
+        self.assertEqual(res.errors, [])
+        self.assertEqual(len(res.slots), 1)
+        self.assertEqual(res.slots[0].slot_id, "XLS-2608-PV-W1-MIJ-FULL")
+        self.assertEqual(len(res.slots[0].entries), 2)
+
+        mockup_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+            "Opname - Tagihan",
+            "Mockup_Trial_PV_W1_MIJ_Agustus_2026.xlsx",
+        )
+        if os.path.exists(mockup_path):
+            with open(mockup_path, "rb") as fh:
+                mockup_res = parse_standard_opname_xlsx(
+                    fh.read(),
+                    filename="Mockup_Trial_PV_W1_MIJ_Agustus_2026.xlsx",
+                )
+            self.assertTrue(mockup_res.is_standard_form)
+            self.assertEqual(mockup_res.errors, [])
+            self.assertEqual(sum(len(s.entries) for s in mockup_res.slots), 223)
+
 
 if __name__ == "__main__":
     unittest.main()
