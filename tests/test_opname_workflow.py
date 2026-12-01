@@ -1834,6 +1834,110 @@ class OpnameWorkflowTests(unittest.TestCase):
         self.assertEqual(entries[1]["lokasi"], "KM 42+300")
         self.assertTrue(entries[1]["lokasi_edited"])
 
+    @patch("main.upload_file_to_onedrive", return_value=("OD_ITM_RET", "https://1drv.ms/u/ARC_RET"))
+    @patch("main.replace_opname_slot_rows", return_value=(0, 2))
+    @patch("main.ensure_monthly_opname_workbook", return_value=("DRV1", "ITM_AGT", "https://1drv.ms/x/AGT"))
+    @patch("main.extract_opname_form_ocr")
+    @patch("main.send_whatsapp_document")
+    @patch("main.send_whatsapp_message")
+    def test_defect_retention_note_bills_revised_qty_without_rollover_and_lists_punchlist(
+        self,
+        mock_send,
+        mock_send_doc,
+        mock_ocr,
+        mock_ensure,
+        mock_replace,
+        mock_upload_arc,
+    ):
+        mock_ocr.return_value = (
+            {
+                "aset": "PV",
+                "vendor": "MIJ",
+                "wilayah": "W1",
+                "opname_ke": "2",
+                "rows": [
+                    {
+                        "tanggal": "2026-08-18",
+                        "kode_temuan": "-",
+                        "wilayah": "W1",
+                        "vendor": "MIJ",
+                        "lokasi": "KM 45+200",
+                        "jalur": "B",
+                        "lajur": "L1",
+                        "raw_item": "Permanen",
+                        "p": 2.5,
+                        "l": 1.0,
+                        "t": 0.1,
+                        "vol_vendor": 0.30,
+                        "vol_opname": 0.25,
+                        "hasil_baik": False,
+                        "keterangan": "patching turun",
+                        "handwritten_edited": True,
+                        "row_action": "",
+                    },
+                    {
+                        "tanggal": "2026-08-18",
+                        "kode_temuan": "-",
+                        "wilayah": "W1",
+                        "vendor": "MIJ",
+                        "lokasi": "KM 41+800",
+                        "jalur": "B",
+                        "lajur": "L2",
+                        "raw_item": "Salob",
+                        "p": 1.2,
+                        "l": 0.5,
+                        "t": 0.05,
+                        "vol_vendor": 0.03,
+                        "vol_opname": None,
+                        "hasil_baik": True,
+                        "keterangan": "bleeding",
+                        "handwritten_edited": False,
+                        "row_action": "",
+                    },
+                ],
+            },
+            "",
+        )
+        pdf_bytes = _make_sample_pdf_bytes()
+        with patch("main._extract_image_bytes_from_message", return_value=pdf_bytes):
+            main.process_message(
+                {
+                    "id": {"_serialized": "false_628111@c.us_SCAN_RET"},
+                    "from": "628111@c.us",
+                    "hasMedia": True,
+                    "body": "Scan Opname PV MIJ W1 OP2",
+                    "media": {"filename": "opname_ret.pdf", "mimetype": "application/pdf"},
+                    "_session": "default",
+                }
+            )
+        conn = sqlite3.connect(self.db_path)
+        pending_id = conn.execute("SELECT pending_id FROM opname_pending ORDER BY created_at DESC LIMIT 1").fetchone()[0]
+        conn.close()
+
+        mock_send.reset_mock()
+        main.process_message(
+            {
+                "id": {"_serialized": "false_628111@c.us_SIMP_RET"},
+                "from": "628111@c.us",
+                "hasMedia": False,
+                "body": f"/simpan {pending_id}",
+                "_session": "default",
+            }
+        )
+        reply = mock_send.call_args[0][1]
+        self.assertIn("Catatan Perbaikan Lapangan (Tanpa Opname Ulang)", reply)
+        self.assertIn("patching turun", reply)
+        self.assertIn("bleeding", reply)
+
+        conn = sqlite3.connect(self.db_path)
+        active_vols = conn.execute(
+            "SELECT lokasi, volume FROM opname_entries WHERE status = 'ACTIVE' ORDER BY lokasi"
+        ).fetchall()
+        deferred_cnt = conn.execute("SELECT COUNT(*) FROM opname_deferred_disposal").fetchone()[0]
+        conn.close()
+        self.assertEqual(active_vols, [("KM 41+800", 0.03), ("KM 45+200", 0.25)])
+        self.assertEqual(deferred_cnt, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1089,6 +1089,29 @@ def _commit_opname_slots(
     return results
 
 
+_SITE_REPAIR_KEYWORDS = (
+    "bleeding",
+    "patching turun",
+    "amblas",
+    "retak",
+    "retensi",
+    "rework",
+    "perbaikan lapangan",
+    "perlu perbaikan",
+    "repair",
+)
+
+
+def _is_site_repair_punchlist_entry(entry: dict) -> bool:
+    """True when an active billed row still needs on-site vendor remedial repair (no re-opname)."""
+    if entry.get("hasil_baik") is False:
+        return True
+    ket = str(entry.get("keterangan") or "").strip().lower()
+    if not ket:
+        return False
+    return any(kw in ket for kw in _SITE_REPAIR_KEYWORDS)
+
+
 def _format_commit_reply(results: list[dict], source_label: str) -> str:
     month_names = [
         "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -1099,11 +1122,25 @@ def _format_commit_reply(results: list[dict], source_label: str) -> str:
         cycle_y, cycle_m = map(int, res["cycle_key"].split("-"))
         action_note = f"revisi menggantikan {res['deleted']} baris lama" if res["deleted"] else "slot baru"
         agg: dict[tuple[str, str, str], float] = {}
+        repair_lines: list[str] = []
         for e in res["entries"]:
             k = (e.get("keyword") or e["item_key"], e["item_key"], e["satuan"])
             agg[k] = agg.get(k, 0.0) + float(e["volume"])
+            if _is_site_repair_punchlist_entry(e):
+                loc_txt = str(e.get("lokasi") or res["wilayah"]).strip()
+                kw_txt = str(e.get("keyword") or e["item_key"]).strip()
+                ket_txt = str(e.get("keterangan") or "").strip()
+                tag_txt = "TDK BAIK" if e.get("hasil_baik") is False else ""
+                note_parts = [p for p in (tag_txt, ket_txt) if p]
+                note_lbl = " - ".join(note_parts) if note_parts else "perlu perbaikan lapangan"
+                repair_lines.append(f"  • {loc_txt} | *{kw_txt}* (`{e['item_key']}`): _{note_lbl}_")
         item_lines = "\n".join(
             f"  • *{kw}* (`{ik}`): *{vol:g} {sat}*" for (kw, ik, sat), vol in agg.items()
+        )
+        repair_block = (
+            "\n🛠️ *Catatan Perbaikan Lapangan (Tanpa Opname Ulang):*\n" + "\n".join(repair_lines)
+            if repair_lines
+            else ""
         )
         edit_url = build_review_url(settings.PUBLIC_BASE_URL, res["slot_id"])
         edit_line = f"\n✏️ Edit ulang (HP/PC): {edit_url}" if edit_url else ""
@@ -1112,7 +1149,7 @@ def _format_commit_reply(results: list[dict], source_label: str) -> str:
             f"Siklus: {month_names[cycle_m - 1]} {cycle_y} | Opname: *{res['minggu']}*\n"
             f"Aset / Wilayah / Vendor: *{res['aset']}* / *{res['wilayah']}* / *{res['vendor']}*\n"
             f"Total Baris: {res['appended']}\n"
-            f"{item_lines}{edit_line}\n"
+            f"{item_lines}{repair_block}{edit_line}\n"
             f"_Batalkan? Ketik `/undo {res['slot_id']}`_"
         )
     return "\n".join(blocks)
