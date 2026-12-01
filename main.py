@@ -2108,9 +2108,12 @@ def process_opname_scan_message(
         raw_wil = str(r_obj.get("wilayah") or hdr_wil or "").strip().upper()
         jalur = " ".join(p for p in (str(r_obj.get("jalur") or "").strip(), str(r_obj.get("lajur") or "").strip()) if p) or "-"
         lokasi_edited = bool(r_obj.get("lokasi_edited"))
-        m_ket_loc = re.search(r"(?i)\b(?:sta|lok(?:asi)?)\s*[:=]\s*([^;,\n]+)", ket_raw)
+        m_ket_loc = re.search(r"(?i)\b(?:sta|lok(?:asi)?)\s*[:=]\s*([^;,/\n]+)", ket_raw)
         if m_ket_loc:
             ket_loc_cand = m_ket_loc.group(1).strip()
+            if ket_loc_cand.isdigit() and 4 <= len(ket_loc_cand) <= 6:
+                n_sta = int(ket_loc_cand)
+                ket_loc_cand = f"KM {n_sta // 1000}+{n_sta % 1000:03d}"
             if ket_loc_cand and ket_loc_cand.upper() not in loc.upper():
                 loc = ket_loc_cand
                 lokasi_edited = True

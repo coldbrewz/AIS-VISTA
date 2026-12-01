@@ -1711,6 +1711,129 @@ class OpnameWorkflowTests(unittest.TestCase):
             self.assertEqual(legacy_res.slots[0].slot_id, "XLS-2608-PV-W1-MIJ-FULL")
             self.assertEqual(sum(len(s.entries) for s in legacy_res.slots), 223)
 
+    def test_numeric_sta_cells_parse_to_km_plus_format(self):
+        xlsx_bytes = _make_sample_pv_xlsx(
+            {
+                "AGT": [
+                    {
+                        "tanggal": datetime.date(2026, 8, 10),
+                        "minggu": "OP1",
+                        "lokasi": 45200,
+                        "jalur": "B",
+                        "lajur": "L1",
+                        "item": "Salob",
+                        "p": 1.0,
+                        "l": 0.5,
+                        "t": 0.05,
+                        "vol_vendor": 0.025,
+                    },
+                    {
+                        "tanggal": datetime.date(2026, 8, 10),
+                        "minggu": "OP1",
+                        "lokasi": "IC Cikupa",
+                        "jalur": "B",
+                        "lajur": "L2",
+                        "item": "Salob",
+                        "p": 1.0,
+                        "l": 0.5,
+                        "t": 0.05,
+                        "vol_vendor": 0.025,
+                    },
+                ]
+            }
+        )
+        res = parse_standard_opname_xlsx(xlsx_bytes, filename="PV_W1_MIJ_2026.xlsx")
+        self.assertTrue(res.is_standard_form)
+        self.assertEqual(res.errors, [])
+        all_entries = [e for s in res.slots for e in s.entries]
+        locs = {e["lokasi"] for e in all_entries}
+        self.assertIn("KM 45+200", locs)
+        self.assertIn("IC Cikupa", locs)
+
+    @patch("main.upload_file_to_onedrive", return_value=("OD_ITM_KET", "https://1drv.ms/u/ARC_KET"))
+    @patch("main.ensure_monthly_opname_workbook", return_value=("DRV1", "ITM_AGT", "https://1drv.ms/x/AGT"))
+    @patch("main.extract_opname_form_ocr")
+    @patch("main.send_whatsapp_document")
+    @patch("main.send_whatsapp_message")
+    def test_scan_opname_keterangan_separator_preserves_notes_and_extracts_sta(
+        self,
+        mock_send,
+        mock_send_doc,
+        mock_ocr,
+        mock_ensure,
+        mock_upload_arc,
+    ):
+        mock_ocr.return_value = (
+            {
+                "aset": "PV",
+                "vendor": "MIJ",
+                "wilayah": "W1",
+                "opname_ke": "1",
+                "rows": [
+                    {
+                        "tanggal": "2026-08-14",
+                        "kode_temuan": "-",
+                        "wilayah": "W1",
+                        "vendor": "MIJ",
+                        "lokasi": "KM 45+100",
+                        "jalur": "B",
+                        "lajur": "L1",
+                        "raw_item": "Permanen",
+                        "p": 2.0,
+                        "l": 1.0,
+                        "t": 0.05,
+                        "vol_vendor": 0.1,
+                        "vol_opname": None,
+                        "keterangan": "salob scrapmix",
+                        "lokasi_edited": False,
+                        "item_edited": False,
+                        "handwritten_edited": False,
+                    },
+                    {
+                        "tanggal": "2026-08-14",
+                        "kode_temuan": "-",
+                        "wilayah": "W1",
+                        "vendor": "MIJ",
+                        "lokasi": "KM 45+100",
+                        "jalur": "B",
+                        "lajur": "L1",
+                        "raw_item": "Salob",
+                        "p": 1.0,
+                        "l": 0.5,
+                        "t": 0.05,
+                        "vol_vendor": 0.025,
+                        "vol_opname": None,
+                        "keterangan": "STA: 42300 / salob scrapmix",
+                        "lokasi_edited": False,
+                        "item_edited": False,
+                        "handwritten_edited": True,
+                    },
+                ],
+            },
+            "",
+        )
+        pdf_bytes = _make_sample_pdf_bytes()
+        with patch("main._extract_image_bytes_from_message", return_value=pdf_bytes):
+            main.process_message(
+                {
+                    "id": {"_serialized": "false_628111@c.us_SCAN_KET_SPLIT"},
+                    "from": "628111@c.us",
+                    "hasMedia": True,
+                    "body": "Scan Opname PV MIJ W1 OP1",
+                    "media": {"filename": "opname_ket.pdf", "mimetype": "application/pdf"},
+                    "_session": "default",
+                }
+            )
+        conn = sqlite3.connect(self.db_path)
+        payload_row = conn.execute("SELECT payload_json FROM opname_pending ORDER BY created_at DESC LIMIT 1").fetchone()
+        conn.close()
+        entries = main.json.loads(payload_row[0])[0]["entries"]
+        self.assertEqual(entries[0]["keyword"], "Permanen")
+        self.assertEqual(entries[0]["lokasi"], "KM 45+100")
+        self.assertEqual(entries[0]["keterangan"], "salob scrapmix")
+        self.assertEqual(entries[1]["lokasi"], "KM 42+300")
+        self.assertTrue(entries[1]["lokasi_edited"])
+
 
 if __name__ == "__main__":
     unittest.main()

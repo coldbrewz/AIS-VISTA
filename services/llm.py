@@ -306,14 +306,15 @@ def _verify_handwritten_edits_on_page(
     img2_kb = max(1, (len(b64_hi) * 3) // (4 * 1024))
     verify_prompt = (
         "Inspect ONLY the highlighted rows below on this scanned toll road opname form.\n"
-        "A printed number in `P`, `L`, `T`, `Jml`, or `Vol. Vendor` (or printed `STA / KM` location / note in `Keterangan`) "
-        "was crossed out with pen ink and a NEW handwritten replacement was written next to it or in `Keterangan`.\n\n"
+        "A printed number in `P`, `L`, `T`, `Jml`, or `Vol. Vendor` (or printed `STA / KM` location) "
+        "was crossed out with pen ink (`coret`) and a NEW handwritten replacement was written next to it or in `Keterangan`.\n\n"
         "Rules:\n"
         "1. Read ONLY handwritten pen ink carefully (decimal comma `,` becomes `.`, e.g. `5,4` -> `5.4`).\n"
         "2. Put crossed-out printed text into `crossed_out_printed` and ONLY the new handwritten value into `handwritten_replacement`.\n"
-        "3. NEVER back-calculate `P`, `L`, `T`, or `Jml` from `Vol. Vendor`.\n"
-        '4. Allowed `field` values: `"p"`, `"l"`, `"t"`, `"jml"`, `"vol_opname"`, or `"lokasi"`.\n'
-        "5. Return valid JSON ONLY:\n"
+        "3. If `Keterangan` has both a replacement and a descriptive note separated by `/`, `;`, or `(...)` (e.g. `42+300 / salob scrapmix`), put ONLY the replacement (`42+300`) in `handwritten_replacement`; ignore descriptive remarks.\n"
+        "4. NEVER back-calculate `P`, `L`, `T`, or `Jml` from `Vol. Vendor`.\n"
+        '5. Allowed `field` values: `"p"`, `"l"`, `"t"`, `"jml"`, `"vol_opname"`, or `"lokasi"`.\n'
+        "6. Return valid JSON ONLY:\n"
         '{"corrections": [{"row_index": 0, "row_no": "", "field": "p", "crossed_out_printed": 6.1, "handwritten_replacement": 5.4}]}\n\n'
         f"FLAGGED ROWS TO VERIFY:\n{json.dumps(flagged, ensure_ascii=False)}"
     )
@@ -444,12 +445,15 @@ def extract_opname_form_ocr(
         f"2. Read every non-empty main table row (`row_no`), reading `Tanggal Pekerjaan` -> `tanggal` (`YYYY-MM-DD`) and `Tanggal Temuan` (or `Kode Temuan`) -> `tanggal_temuan` (`YYYY-MM-DD` or string). Ignore blank rows & signatures; carry forward ditto values from above.\n"
         f"3. If printed `P`, `L`, `T`, or `Jml` is crossed out and a handwritten number is beside it, extract ONLY the handwritten number and set `dimension_edited: true`, `handwritten_edited: true`. Convert comma decimals to dots (`5,4` -> `5.4`). Never back-calculate from `Vol. Vendor`.\n"
         f"4. Leave `vol_opname` as `null` when blank (do NOT copy `vol_vendor`). Extract handwritten `vol_opname` and set `handwritten_edited: true` when present.\n"
-        f"5. ROW STATUS, ITEM/LOKASI REVISIONS & HASIL PEKERJAAN:\n"
-        f'   - Normal row: `"row_action": ""`.\n'
+        f"5. ROW STATUS, CORET (`Keterangan`) REVISIONS & HASIL PEKERJAAN:\n"
+        f'   - Normal row: `"row_action": ""`. CRITICAL: If NO printed cell on the row is crossed out (`coret`), treat `Keterangan` (e.g. `salob scrapmix`, `eks kecelakaan`) strictly as a descriptive note in `keterangan` and NEVER replace `raw_item`, `lokasi`, `jalur`, `lajur`, or dimensions.\n'
         f'   - Entire row crossed out horizontally OR marked `0`, `BATAL`, `HAPUS`, or `DISPOSAL` in `Vol. Opname`/`Keterangan`: keep printed fields & exact `keterangan` (preserve `"disposal"`), set `"row_action": "REMOVED"`, `"handwritten_edited": true`, `"vol_opname": 0`.\n'
         f'   - Handwritten row in `TAMBAHAN LAPANGAN` (`+1..+3`) or margin: set `"row_action": "ADDED"`, `"handwritten_edited": true`.\n'
-        f'   - Crossed-out `KODE` (left side) or `Item / Keyword RAB` with new item/code written beside it or `Ganti: ...` in `Keterangan`: extract replacement into `raw_item`, set `"item_edited": true`, `"handwritten_edited": true`.\n'
-        f'   - Crossed-out `STA / KM` / location (e.g. `Gorda`) with new location written in `Keterangan` (`STA: ...`, `Lok: ...`) or beside/above in the box: extract NEW location into `lokasi` (and updated `jalur`/`lajur`), set `"lokasi_edited": true`, `"handwritten_edited": true`.\n'
+        f'   - Crossed-out printed cell(s) replaced via handwritten text beside the cell OR inside `Keterangan`: replace ONLY the crossed-out column(s):\n'
+        f'     * Crossed-out `KODE` or `Item / Keyword RAB` -> extract replacement into `raw_item`, set `"item_edited": true`, `"handwritten_edited": true`.\n'
+        f'     * Crossed-out `STA / KM` / location (or `Jalur`/`Lajur`) -> extract NEW location into `lokasi` (and updated `jalur`/`lajur`), set `"lokasi_edited": true`, `"handwritten_edited": true`.\n'
+        f'     * Crossed-out `P`/`L`/`T`/`Jml` written in `Keterangan` (e.g. `P=5,4`) -> extract into that dimension, set `"dimension_edited": true`, `"handwritten_edited": true`.\n'
+        f'     * If `Keterangan` has BOTH a replacement for a crossed-out cell AND an extra descriptive note separated by `/`, `;`, or `(...)` (e.g. `42+300 / salob scrapmix`, `STA 42+300; salob scrapmix`, `Salob (scrapmix)`): apply ONLY the replacement part to the crossed-out field and keep ONLY the remaining descriptive note in `keterangan`.\n'
         f'   - `Baik`/`YA` vs `Tdk Baik`/`TIDAK`: `"hasil_baik": true` if `Baik`/`YA` checked (`✓`,`v`,`1`); `false` if `Tdk Baik`/`TIDAK` checked; `null` if blank. CRITICAL: a checkmark in `Baik`/`YA` alone does NOT set `"handwritten_edited": true`.\n'
         f"6. Map `raw_item` strictly using the closest exact keyword or item_key from the BOQ menu below when available.\n"
         f'7. Ignore printed `REKAP VOLUME PER ITEM` rows unless handwritten `Vol. Revisi` or handwritten new item+volume appears -> put in `"rekap_revisi": [{{"raw_item": "", "vol_revisi": 0.0}}]`. Signature-only pages return `{{"rows": [], "rekap_revisi": []}}`.\n'
