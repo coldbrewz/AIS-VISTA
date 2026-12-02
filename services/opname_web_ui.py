@@ -866,20 +866,68 @@ def render_review_page_html(record_id: str, token: str, dashboard_url: str) -> s
     <title>Review Opname {safe_id_html} - AIS-VISTA</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
 {_BASE_CSS}
 
+:root {{
+    --grid-row-bg: #FFFFFF;
+    --grid-row-alt: #FAFBFD;
+    --grid-row-hover: #F1F5FA;
+    --grid-row-active: #EBF3FC;
+    --grid-row-edited: #FFFBF0;
+    --grid-row-added: #F2FDF6;
+    --grid-row-removed: #FEF7F7;
+    --grid-row-error: #FEF2F2;
+    --grid-head-bg: #F1F5F9;
+    --grid-border: #E2E8F0;
+    --split-left: 38%;
+}}
+
+body {{
+    background-color: #F3F5F8;
+}}
+
+.topbar {{
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    padding: 8px 16px;
+    border-top: 3px solid var(--accent);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}}
+
+.topbar-inner {{
+    max-width: 1680px;
+    gap: 10px;
+}}
+
+.topbar h1 {{
+    font-size: 1.05rem;
+    line-height: 1.25;
+}}
+
+.topbar-sub {{
+    font-size: 0.8125rem;
+}}
+
+.topbar-actions {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}}
+
 main.review-main {{
-    max-width: 1440px;
+    max-width: 1680px;
     margin: 0 auto;
-    padding: 16px 16px 140px 16px;
+    padding: 12px 12px 96px 12px;
 }}
 
 .workspace {{
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: 12px;
     align-items: start;
 }}
 
@@ -888,15 +936,20 @@ main.review-main {{
 }}
 
 .workspace.no-media {{
-    max-width: 1280px;
+    max-width: 1480px;
     margin: 0 auto;
+}}
+
+.split-resizer {{
+    display: none;
 }}
 
 .scan-panel {{
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
     min-width: 0;
+    padding: 12px;
 }}
 
 .scan-header-row {{
@@ -909,24 +962,24 @@ main.review-main {{
 
 .scan-header-row h2 {{
     margin: 0;
-    font-size: 1rem;
+    font-size: 0.9375rem;
     font-weight: 700;
 }}
 
 .scan-toolbar {{
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
     align-items: center;
 }}
 
 .scan-viewport {{
     width: 100%;
-    max-height: 46vh;
+    max-height: 44vh;
     overflow: auto;
     border: 1px solid var(--border-divider);
     border-radius: var(--radius-control);
-    background-color: var(--bg-subtle);
+    background-color: #E2E8F0;
     padding: 8px;
     text-align: center;
 }}
@@ -936,7 +989,7 @@ main.review-main {{
     height: auto;
     display: block;
     margin: 0 auto;
-    transform-origin: center center;
+    transform-origin: top center;
     transition: transform 140ms ease;
     border-radius: 4px;
 }}
@@ -945,53 +998,110 @@ main.review-main {{
     display: none;
 }}
 
+/* Compact collapsible 1-line header metadata bar */
+.meta-strip {{
+    padding: 8px 12px;
+    margin-bottom: 8px;
+}}
+
+.meta-strip-top {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}}
+
+.meta-summary-pills {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+}}
+
+.meta-pill-strong {{
+    font-weight: 700;
+    color: var(--text-primary);
+}}
+
+.meta-sep {{
+    color: var(--border-control);
+}}
+
+.slot-preview-inline {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}}
+
+.header-grid-wrap {{
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--grid-border);
+}}
+
+.header-grid-wrap.is-collapsed {{
+    display: none;
+}}
+
 .header-grid {{
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: 8px;
 }}
 
-.header-grid > *, .row-fields > *, .dims-grid > * {{
+.header-grid > *,
+.editor-fields-grid > * {{
     min-width: 0;
 }}
 
-.slot-preview-note {{
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--border-divider);
-    font-size: 0.875rem;
+.compact-field .field-label {{
+    font-size: 0.72rem;
+    margin-bottom: 2px;
     color: var(--text-secondary);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    justify-content: space-between;
 }}
 
-.section-header {{
+.compact-field .input,
+.compact-field .select {{
+    min-height: 34px;
+    padding: 5px 9px;
+    font-size: 0.84rem;
+}}
+
+/* Triage & filter command toolbar */
+.ocr-review-banner {{
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin: 18px 0 12px 0;
+    padding: 7px 12px;
+    margin-bottom: 8px;
+    font-size: 0.84rem;
+    font-weight: 600;
 }}
 
-.section-header h2 {{
-    margin: 0;
-    font-size: 1.05rem;
-    font-weight: 700;
+.ocr-banner-actions {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
 }}
 
 .filter-bar {{
-    margin-bottom: 12px;
-    padding: 12px 14px;
+    margin-bottom: 8px;
+    padding: 8px 12px;
 }}
 
 .filter-controls {{
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: 8px;
 }}
 
 .filter-controls > * {{
@@ -999,64 +1109,497 @@ main.review-main {{
 }}
 
 .filter-meta-row {{
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--border-divider);
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px solid var(--grid-border);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 6px;
 }}
 
 .filter-chips {{
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
     align-items: center;
 }}
 
-.filter-chip.is-active,
-.filter-chip.is-active:hover:not(:disabled) {{
+.chip-btn {{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-divider);
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}}
+
+.chip-btn:hover:not(:disabled) {{
+    background-color: var(--bg-subtle);
+    border-color: var(--border-control);
+}}
+
+.chip-btn.is-active,
+.chip-btn.is-active:hover:not(:disabled) {{
     background-color: var(--accent);
     color: #FFFFFF;
     border-color: var(--accent-hover);
 }}
 
+.chip-btn-warn.is-active,
+.chip-btn-warn.is-active:hover:not(:disabled) {{
+    background-color: var(--warn-border);
+    border-color: var(--warn-text);
+    color: #FFFFFF;
+}}
+
+.chip-btn-err.is-active,
+.chip-btn-err.is-active:hover:not(:disabled) {{
+    background-color: var(--err-border);
+    border-color: var(--err-text);
+    color: #FFFFFF;
+}}
+
 .filter-count {{
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--text-secondary);
 }}
 
-@media (min-width: 720px) {{
-    .filter-controls {{
-        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-    }}
-}}
-
-.rows-list {{
+.toolbar-right-tools {{
     display: flex;
-    flex-direction: column;
-    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
 }}
 
-.row-card {{
+.seg-group {{
+    display: inline-flex;
+    border: 1px solid var(--border-divider);
+    border-radius: 6px;
+    overflow: hidden;
+    background-color: var(--bg-ground);
+}}
+
+.seg-btn {{
+    min-height: 34px;
+    padding: 4px 10px;
+    border: 0;
+    border-right: 1px solid var(--border-divider);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+}}
+
+.seg-btn:last-child {{
+    border-right: 0;
+}}
+
+.seg-btn.is-active {{
+    background-color: var(--bg-surface);
+    color: var(--accent);
+}}
+
+/* Floating Bulk Action Tray */
+.bulk-bar {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    background-color: #0F172A;
+    color: #F8FAFC;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+}}
+
+.bulk-bar-count {{
+    font-size: 0.85rem;
+    font-weight: 600;
+}}
+
+.bulk-bar-actions {{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}}
+
+.bulk-btn {{
+    min-height: 34px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background-color: rgba(255, 255, 255, 0.10);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+}}
+
+.bulk-btn:hover {{
+    background-color: rgba(255, 255, 255, 0.18);
+}}
+
+.bulk-btn-danger {{
+    background-color: #B91C1C;
+    border-color: #DC2626;
+}}
+
+.bulk-btn-danger:hover {{
+    background-color: #991B1B;
+}}
+
+/* Undo delete toast */
+.undo-bar {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 14px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    background-color: #1E293B;
+    color: #F8FAFC;
+    font-size: 0.85rem;
+}}
+
+/* High-density spreadsheet grid (Desktop) */
+.grid-shell {{
     background-color: var(--bg-surface);
     border: 1px solid var(--border-divider);
     border-radius: var(--radius-panel);
-    padding: 14px;
+    overflow: hidden;
 }}
 
-.row-card.has-error {{
+.grid-head-bar {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background-color: var(--bg-surface);
+    border-bottom: 1px solid var(--grid-border);
+}}
+
+.grid-head-bar h2 {{
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}}
+
+.kbd-hint {{
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}}
+
+.kbd {{
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border-divider);
+    background-color: var(--bg-ground);
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.72rem;
+    color: var(--text-primary);
+}}
+
+.grid-scroll {{
+    display: none;
+    overflow: auto;
+    max-height: calc(100vh - 285px);
+    min-height: 400px;
+    position: relative;
+}}
+
+table.opname-grid {{
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.82rem;
+    table-layout: auto;
+}}
+
+table.opname-grid.is-comfortable {{
+    font-size: 0.89rem;
+}}
+
+table.opname-grid thead th {{
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    background-color: var(--grid-head-bg);
+    color: #334155;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    text-align: left;
+    padding: 7px 8px;
+    border-bottom: 2px solid var(--border-divider);
+    white-space: nowrap;
+    user-select: none;
+}}
+
+table.opname-grid thead th.col-num,
+table.opname-grid tbody td.col-num {{
+    text-align: right;
+}}
+
+table.opname-grid td.col-nowrap {{
+    white-space: nowrap;
+}}
+
+table.opname-grid th.sticky-left,
+table.opname-grid td.sticky-left {{
+    position: sticky;
+    left: 0;
+    z-index: 4;
+}}
+
+table.opname-grid thead th.sticky-left {{
+    z-index: 8;
+}}
+
+table.opname-grid th.sticky-right,
+table.opname-grid td.sticky-right {{
+    position: sticky;
+    right: 0;
+    z-index: 4;
+    box-shadow: -4px 0 8px rgba(15, 23, 42, 0.04);
+}}
+
+table.opname-grid thead th.sticky-right {{
+    z-index: 8;
+}}
+
+tr.data-row {{
+    background-color: var(--grid-row-bg);
+    cursor: pointer;
+    content-visibility: auto;
+    contain-intrinsic-size: 40px;
+}}
+
+tr.data-row:nth-of-type(even) {{
+    background-color: var(--grid-row-alt);
+}}
+
+tr.data-row:hover {{
+    background-color: var(--grid-row-hover);
+}}
+
+tr.data-row.is-edited {{
+    background-color: var(--grid-row-edited);
+}}
+
+tr.data-row.is-added {{
+    background-color: var(--grid-row-added);
+}}
+
+tr.data-row.is-removed {{
+    background-color: var(--grid-row-removed);
+    opacity: 0.76;
+}}
+
+tr.data-row.has-error {{
+    background-color: var(--grid-row-error);
+}}
+
+tr.data-row.is-active {{
+    background-color: var(--grid-row-active);
+}}
+
+tr.data-row td {{
+    padding: 5px 7px;
+    border-bottom: 1px solid var(--grid-border);
+    vertical-align: middle;
+    background-color: inherit;
+}}
+
+table.opname-grid.is-comfortable tr.data-row td {{
+    padding: 10px 10px;
+}}
+
+/* Functional left-edge status bar (R-01 / R-31: marks real row state only) */
+tr.data-row td.sticky-left {{
+    border-left: 3px solid transparent;
+    white-space: nowrap;
+}}
+
+tr.data-row.is-edited td.sticky-left {{ border-left-color: var(--warn-border); }}
+tr.data-row.is-added td.sticky-left {{ border-left-color: var(--success-border); }}
+tr.data-row.is-removed td.sticky-left {{ border-left-color: var(--err-border); }}
+tr.data-row.has-error td.sticky-left {{ border-left-color: var(--err-border); }}
+tr.data-row.is-active td.sticky-left {{ border-left-color: var(--accent); }}
+
+.row-idx-wrap {{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}}
+
+.row-chk {{
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+}}
+
+.row-num {{
+    font-weight: 700;
+    color: var(--text-secondary);
+    min-width: 24px;
+    display: inline-block;
+}}
+
+.cell-main {{
+    display: block;
+    color: var(--text-primary);
+    font-weight: 500;
+    line-height: 1.3;
+}}
+
+.cell-sub {{
+    display: block;
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+    line-height: 1.25;
+    margin-top: 1px;
+}}
+
+.cell-diff-old {{
+    text-decoration: line-through;
+    color: var(--warn-text);
+    font-size: 0.74rem;
+    margin-right: 4px;
+}}
+
+.cell-vol {{
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+}}
+
+.cell-unit {{
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    margin-left: 3px;
+}}
+
+.mini-badges {{
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+}}
+
+.mini-tag {{
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.35;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}}
+
+.mini-tag-warn {{ background: var(--warn-bg); color: var(--warn-text); border-color: #F59E0B; }}
+.mini-tag-added {{ background: var(--success-bg); color: var(--success-text); border-color: #22C55E; }}
+.mini-tag-removed {{ background: var(--err-bg); color: var(--err-text); border-color: #EF4444; }}
+.mini-tag-neutral {{ background: var(--bg-subtle); color: var(--text-secondary); border-color: var(--border-divider); }}
+
+.row-inline-actions {{
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}}
+
+.icon-act-btn {{
+    min-height: 30px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border-divider);
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+}}
+
+.icon-act-btn:hover {{
+    background-color: var(--bg-subtle);
+    border-color: var(--border-control);
+}}
+
+.icon-act-btn.is-danger {{
+    color: var(--err-text);
+    border-color: #FCA5A5;
+}}
+
+.icon-act-btn.is-danger:hover {{
+    background-color: var(--err-bg);
     border-color: var(--err-border);
 }}
 
-.row-card.is-removed {{
-    opacity: 0.72;
-    border-style: dashed;
-    border-color: var(--err-border);
-    background-color: #FFFBFB;
+/* Anchored inline editor drawer row inside the table */
+tr.inline-editor-row td {{
+    padding: 0;
+    background-color: #F8FAFC;
+    border-bottom: 2px solid var(--accent);
+}}
+
+.inline-drawer {{
+    padding: 14px 16px;
+    background-color: #F8FAFC;
+    border-left: 4px solid var(--accent);
+}}
+
+.inline-drawer-head {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}}
+
+.inline-drawer-title {{
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 0.9rem;
+}}
+
+.inline-drawer-nav {{
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
 }}
 
 .diff-strip {{
@@ -1066,91 +1609,31 @@ main.review-main {{
     background-color: var(--warn-bg);
     border: 1px solid var(--warn-border);
     color: var(--warn-text);
-    font-size: 0.85rem;
+    font-size: 0.82rem;
     font-weight: 600;
 }}
 
-.ocr-review-banner {{
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-}}
-
-.row-card-top {{
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding-bottom: 10px;
-    margin-bottom: 12px;
-    border-bottom: 1px solid var(--border-divider);
-}}
-
-.row-card-title {{
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    font-weight: 700;
-    font-size: 0.95rem;
-}}
-
-.row-card-actions {{
-    display: flex;
-    gap: 8px;
-}}
-
-.row-fields {{
+.editor-fields-grid {{
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-}}
-
-.f-tanggal,
-.f-boq,
-.f-vol,
-.f-ket,
-.dims-wrap {{
-    grid-column: span 2;
-}}
-
-.dims-wrap {{
-    border: 1px solid var(--border-divider);
-    border-radius: var(--radius-control);
-    padding: 10px;
-    background-color: var(--bg-ground);
-}}
-
-.dims-toggle {{
-    width: 100%;
-    min-height: 44px;
-    padding: 8px 12px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background-color: var(--bg-surface);
-    border: 1px solid var(--border-control);
-    border-radius: var(--radius-control);
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
-}}
-
-.dims-grid {{
-    display: none;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    margin-top: 10px;
 }}
 
-.dims-wrap.is-open .dims-grid {{
-    display: grid;
+.editor-fields-grid .field-label {{
+    font-size: 0.75rem;
+    margin-bottom: 3px;
+    color: var(--text-secondary);
 }}
+
+.editor-fields-grid .input,
+.editor-fields-grid .select {{
+    min-height: 38px;
+    padding: 6px 10px;
+    font-size: 0.875rem;
+    background-color: #FFFFFF;
+}}
+
+.span-all {{ grid-column: 1 / -1; }}
 
 .vol-row-group {{
     display: flex;
@@ -1162,25 +1645,118 @@ main.review-main {{
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 56px;
-    padding: 0 10px;
+    min-width: 52px;
+    padding: 0 8px;
     border: 1px solid var(--border-divider);
     border-radius: var(--radius-control);
     background-color: var(--bg-subtle);
     color: var(--text-primary);
     font-weight: 600;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
 }}
 
 .calc-hint {{
-    margin-top: 4px;
-    font-size: 0.8125rem;
+    margin-top: 3px;
+    font-size: 0.76rem;
     color: var(--text-secondary);
+}}
+
+/* Mobile compact accordion cards (< 960px) */
+.mobile-list {{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+}}
+
+.m-card {{
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-divider);
+    border-left: 3px solid transparent;
+    border-radius: 8px;
+    overflow: hidden;
+}}
+
+.m-card.is-edited {{ border-left-color: var(--warn-border); background-color: var(--grid-row-edited); }}
+.m-card.is-added {{ border-left-color: var(--success-border); background-color: var(--grid-row-added); }}
+.m-card.is-removed {{ border-left-color: var(--err-border); background-color: var(--grid-row-removed); opacity: 0.8; }}
+.m-card.has-error {{ border-left-color: var(--err-border); border-color: var(--err-border); }}
+.m-card.is-active {{ border-color: var(--accent); border-left-color: var(--accent); }}
+
+.m-card-summary {{
+    width: 100%;
+    min-height: 58px;
+    padding: 10px 12px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    font-family: inherit;
+    color: inherit;
+}}
+
+.m-card-left {{
+    min-width: 0;
+    flex: 1 1 auto;
+}}
+
+.m-card-line1 {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}}
+
+.m-card-line2 {{
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}}
+
+.m-card-right {{
+    text-align: right;
+    flex-shrink: 0;
+}}
+
+.m-card-body {{
+    padding: 12px;
+    border-top: 1px solid var(--grid-border);
+    background-color: #F8FAFC;
+}}
+
+/* Summary bar */
+.summary-panel {{
+    margin-top: 10px;
+    padding: 12px 14px;
+}}
+
+.summary-head {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}}
+
+.summary-head h2 {{
+    margin: 0;
+    font-size: 0.9375rem;
 }}
 
 .summary-grid {{
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
     gap: 8px;
 }}
 
@@ -1188,27 +1764,29 @@ main.review-main {{
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--border-divider);
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--grid-border);
     border-radius: var(--radius-control);
     background-color: var(--bg-ground);
+    font-size: 0.84rem;
 }}
 
+/* Persistent sticky bottom bar across BOTH mobile and desktop */
 .action-bar {{
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 20;
+    z-index: 25;
     background-color: var(--bg-surface);
     border-top: 1px solid var(--border-divider);
-    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-    box-shadow: 0 -2px 8px rgba(17, 24, 39, 0.08);
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.08);
 }}
 
 .action-bar-inner {{
-    max-width: 1440px;
+    max-width: 1680px;
     margin: 0 auto;
     display: flex;
     flex-wrap: wrap;
@@ -1217,25 +1795,33 @@ main.review-main {{
     justify-content: space-between;
 }}
 
+.action-bar-status {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}}
+
 .action-bar-buttons {{
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    flex: 1 1 100%;
-    justify-content: stretch;
+    align-items: center;
 }}
 
 .action-bar-buttons .btn {{
-    flex: 1 1 auto;
-    padding: 8px 12px;
+    min-height: 40px;
+    padding: 8px 14px;
     font-size: 0.875rem;
 }}
 
 .modal-backdrop {{
     position: fixed;
     inset: 0;
-    z-index: 50;
-    background-color: rgba(17, 24, 39, 0.85);
+    z-index: 60;
+    background-color: rgba(15, 23, 42, 0.86);
     display: flex;
     flex-direction: column;
     padding: 12px;
@@ -1268,19 +1854,74 @@ main.review-main {{
     transition: transform 140ms ease;
 }}
 
+@media (min-width: 720px) {{
+    .filter-controls {{
+        grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+    }}
+}}
+
 @media (min-width: 960px) {{
+    /* Workstation mouse-density button sizing on desktop (mobile stays 44px per R-03) */
+    .topbar .btn-sm,
+    main.review-main .btn-sm {{
+        min-height: 32px;
+        padding: 4px 10px;
+        font-size: 0.8125rem;
+    }}
+
+    .topbar .tag,
+    main.review-main .tag {{
+        padding: 3px 8px;
+        font-size: 0.78rem;
+    }}
+
     main.review-main {{
-        padding: 20px 24px 48px 24px;
+        padding: 10px 18px 72px 18px;
     }}
 
     .workspace.has-media {{
-        grid-template-columns: minmax(340px, 40%) 1fr;
-        gap: 20px;
+        grid-template-columns: minmax(280px, var(--split-left)) 10px minmax(0, 1fr);
+        gap: 0;
+    }}
+
+    .workspace.has-media.scan-hidden {{
+        grid-template-columns: minmax(0, 1fr);
+    }}
+
+    .workspace.has-media.scan-hidden .scan-panel,
+    .workspace.has-media.scan-hidden .split-resizer {{
+        display: none;
+    }}
+
+    .split-resizer {{
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: col-resize;
+        min-height: 74vh;
+        position: sticky;
+        top: 68px;
+        user-select: none;
+    }}
+
+    .split-resizer::after {{
+        content: "";
+        width: 3px;
+        height: 44px;
+        border-radius: 999px;
+        background-color: var(--border-divider);
+        transition: background-color 120ms ease, height 120ms ease;
+    }}
+
+    .split-resizer:hover::after,
+    .split-resizer:focus-visible::after {{
+        background-color: var(--accent);
+        height: 68px;
     }}
 
     .scan-panel {{
         position: sticky;
-        top: 16px;
+        top: 68px;
     }}
 
     .scan-body.is-collapsed {{
@@ -1292,74 +1933,36 @@ main.review-main {{
     }}
 
     .scan-viewport {{
-        max-height: 76vh;
+        max-height: calc(100vh - 205px);
     }}
 
     .header-grid {{
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }}
 
-    .row-fields {{
-        grid-template-columns: repeat(24, minmax(0, 1fr));
-        gap: 8px;
-        align-items: start;
+    .grid-scroll {{
+        display: block;
     }}
 
-    .f-tanggal {{ grid-column: span 5; }}
-    .f-kode {{ grid-column: span 4; }}
-    .f-lokasi {{ grid-column: span 4; }}
-    .f-jalur {{ grid-column: span 2; }}
-    .f-lajur {{ grid-column: span 2; }}
-    .f-boq {{ grid-column: span 7; }}
-
-    .dims-wrap {{
-        display: contents;
-        grid-column: auto;
-        border: 0;
-        padding: 0;
-        background: transparent;
-    }}
-
-    .dims-toggle {{
+    .mobile-list {{
         display: none;
     }}
 
-    .dims-grid,
-    .dims-wrap.is-open .dims-grid {{
-        display: contents;
+    .editor-fields-grid {{
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 8px;
     }}
 
-    .f-dim {{ grid-column: span 2; }}
-    .f-vol {{ grid-column: span 6; }}
-    .f-ket {{ grid-column: span 10; }}
-
-    .input, .select {{
-        font-size: 0.9375rem;
-        padding: 8px 10px;
-    }}
-
-    .summary-grid {{
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    }}
-
-    .action-bar {{
-        position: static;
-        margin-top: 20px;
-        border: 1px solid var(--border-divider);
-        border-radius: var(--radius-panel);
-        box-shadow: none;
-        padding: 14px 16px;
-    }}
-
-    .action-bar-buttons {{
-        flex: 0 0 auto;
-    }}
-
-    .action-bar-buttons .btn {{
-        flex: 0 0 auto;
-        font-size: 0.9375rem;
-        padding: 10px 16px;
-    }}
+    .ef-tgl {{ grid-column: span 3; }}
+    .ef-temuan {{ grid-column: span 3; }}
+    .ef-loc {{ grid-column: span 3; }}
+    .ef-jal {{ grid-column: span 1; }}
+    .ef-laj {{ grid-column: span 2; }}
+    .ef-boq {{ grid-column: span 5; }}
+    .ef-dim {{ grid-column: span 1; }}
+    .ef-vol {{ grid-column: span 3; }}
+    .ef-hasil {{ grid-column: span 3; }}
+    .ef-ket {{ grid-column: span 9; }}
 }}
     </style>
 </head>
@@ -1373,7 +1976,10 @@ main.review-main {{
                     <div class="topbar-sub" id="pageSub">Memuat detail formulir...</div>
                 </div>
             </div>
-            <div class="topbar-meta" id="topMetaTags"></div>
+            <div class="topbar-actions">
+                <div class="topbar-meta" id="topMetaTags"></div>
+                <button type="button" class="btn btn-sm hidden" id="desktopScanToggleBtn" aria-pressed="true">Sembunyikan Scan</button>
+            </div>
         </div>
     </header>
 
@@ -1403,7 +2009,7 @@ main.review-main {{
                         <button type="button" class="btn btn-sm scan-toggle-btn" id="scanToggleBtn" aria-expanded="true">Sembunyikan Scan</button>
                     </div>
                     <div id="scanBody" class="scan-body">
-                        <div class="scan-toolbar" style="margin-bottom: 10px;">
+                        <div class="scan-toolbar" style="margin-bottom: 8px;">
                             <button type="button" class="btn btn-sm" id="zoomOutBtn">Zoom -</button>
                             <span class="tag mono" id="zoomLevelLabel">100%</span>
                             <button type="button" class="btn btn-sm" id="zoomInBtn">Zoom +</button>
@@ -1411,7 +2017,7 @@ main.review-main {{
                             <button type="button" class="btn btn-sm" id="openLightboxBtn">Layar Penuh</button>
                             <a class="btn btn-sm" id="rawMediaLink" href="#" target="_blank" rel="noopener">File Asli</a>
                         </div>
-                        <div id="pdfPager" class="scan-toolbar hidden" style="margin-bottom: 10px;">
+                        <div id="pdfPager" class="scan-toolbar hidden" style="margin-bottom: 8px;">
                             <button type="button" class="btn btn-sm" id="prevPageBtn">Hal Sebelumnya</button>
                             <span class="tag mono" id="pdfPageLabel">Hal 1 / 1</span>
                             <button type="button" class="btn btn-sm" id="nextPageBtn">Hal Berikutnya</button>
@@ -1422,108 +2028,196 @@ main.review-main {{
                     </div>
                 </aside>
 
+                <div id="splitResizer" class="split-resizer hidden" role="separator" aria-orientation="vertical" aria-label="Geser lebar panel scan dan tabel" tabindex="0"></div>
+
                 <div class="editor-column">
-                    <section class="panel" aria-labelledby="headerMetaTitle">
-                        <h2 id="headerMetaTitle" style="margin: 0 0 12px 0; font-size: 1rem;">Informasi Header Formulir</h2>
-                        <div class="header-grid">
-                            <div>
-                                <label class="field-label" for="asetDisplay">Aset Pekerjaan</label>
-                                <input id="asetDisplay" class="input" type="text" readonly />
+                    <section class="panel meta-strip" aria-labelledby="headerMetaTitle">
+                        <div class="meta-strip-top">
+                            <div class="meta-summary-pills">
+                                <span id="headerMetaTitle" class="sr-only">Informasi Header Formulir</span>
+                                <span id="metaSummaryAset" class="meta-pill-strong">-</span>
+                                <span class="meta-sep">&middot;</span>
+                                <span id="metaSummaryWil" class="mono">-</span>
+                                <span class="meta-sep">&middot;</span>
+                                <span id="metaSummaryVend" class="meta-pill-strong">-</span>
+                                <span class="meta-sep">&middot;</span>
+                                <span id="metaSummaryBatch" class="tag mono">-</span>
                             </div>
-                            <div>
-                                <label class="field-label" for="wilayahSelect">Wilayah</label>
-                                <select id="wilayahSelect" class="select">
-                                    <option value="W1">W1 (Wilayah 1)</option>
-                                    <option value="W2">W2 (Wilayah 2)</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="field-label" for="vendorSelect">Vendor</label>
-                                <select id="vendorSelect" class="select"></select>
-                            </div>
-                            <div>
-                                <label class="field-label" for="mingguSelect">Opname Ke-</label>
-                                <select id="mingguSelect" class="select">
-                                    <option value="OP1">OP1 (Opname 1)</option>
-                                    <option value="OP2">OP2 (Opname 2)</option>
-                                    <option value="OP3">OP3 (Opname 3)</option>
-                                    <option value="OP4">OP4 (Opname 4)</option>
-                                    <option value="OP5">OP5 (Opname 5)</option>
-                                    <option value="OP6">OP6 (Opname 6)</option>
-                                    <option value="FULL">FULL</option>
-                                    <option value="M1">M1</option>
-                                    <option value="M2">M2</option>
-                                    <option value="M3">M3</option>
-                                    <option value="M4">M4</option>
-                                    <option value="M5">M5</option>
-                                </select>
+                            <div class="slot-preview-inline">
+                                <span>Slot: <strong id="slotIdPreview" class="mono">-</strong></span>
+                                <span id="xlsxArchiveLinkWrap"></span>
+                                <button type="button" class="btn btn-sm" id="toggleHeaderMetaBtn" aria-expanded="false">Ubah Header</button>
                             </div>
                         </div>
-                        <div class="slot-preview-note">
-                            <span>Target Slot ID: <strong id="slotIdPreview" class="mono">-</strong></span>
-                            <span id="xlsxArchiveLinkWrap"></span>
+                        <div id="headerGridWrap" class="header-grid-wrap is-collapsed">
+                            <div class="header-grid">
+                                <div class="compact-field">
+                                    <label class="field-label" for="asetDisplay">Aset Pekerjaan</label>
+                                    <input id="asetDisplay" class="input" type="text" readonly />
+                                </div>
+                                <div class="compact-field">
+                                    <label class="field-label" for="wilayahSelect">Wilayah</label>
+                                    <select id="wilayahSelect" class="select">
+                                        <option value="W1">W1 (Wilayah 1)</option>
+                                        <option value="W2">W2 (Wilayah 2)</option>
+                                    </select>
+                                </div>
+                                <div class="compact-field">
+                                    <label class="field-label" for="vendorSelect">Vendor</label>
+                                    <select id="vendorSelect" class="select"></select>
+                                </div>
+                                <div class="compact-field">
+                                    <label class="field-label" for="mingguSelect">Opname Ke-</label>
+                                    <select id="mingguSelect" class="select">
+                                        <option value="OP1">OP1 (Opname 1)</option>
+                                        <option value="OP2">OP2 (Opname 2)</option>
+                                        <option value="OP3">OP3 (Opname 3)</option>
+                                        <option value="OP4">OP4 (Opname 4)</option>
+                                        <option value="OP5">OP5 (Opname 5)</option>
+                                        <option value="OP6">OP6 (Opname 6)</option>
+                                        <option value="FULL">FULL</option>
+                                        <option value="M1">M1</option>
+                                        <option value="M2">M2</option>
+                                        <option value="M3">M3</option>
+                                        <option value="M4">M4</option>
+                                        <option value="M5">M5</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
                     </section>
 
-                    <div class="section-header">
-                        <h2>Daftar Baris Pekerjaan (<span id="rowCountLabel" class="mono">0</span>)</h2>
-                        <button type="button" class="btn btn-sm" id="addRowTopBtn">+ Tambah Baris</button>
-                    </div>
-
                     <div id="ocrReviewBanner" class="banner banner-warn ocr-review-banner hidden" role="status">
                         <div id="ocrReviewBannerText"></div>
-                        <button type="button" class="btn btn-sm" id="bannerFilterEditedBtn">Filter Revisi Tangan Saja</button>
+                        <div class="ocr-banner-actions">
+                            <button type="button" class="btn btn-sm" id="prevRevJumpBtn" title="Revisi sebelumnya (Alt+[)">&larr; Revisi</button>
+                            <span class="tag mono" id="revJumpStatus">0 / 0</span>
+                            <button type="button" class="btn btn-sm" id="nextRevJumpBtn" title="Revisi berikutnya (Alt+])">Revisi &rarr;</button>
+                            <button type="button" class="btn btn-sm" id="bannerFilterEditedBtn">Filter Revisi Tangan Saja</button>
+                        </div>
                     </div>
 
                     <section id="rowFilterBar" class="panel filter-bar hidden" aria-label="Filter baris pekerjaan">
                         <div class="filter-controls">
-                            <div>
-                                <label class="field-label" for="rowSearchInput">Cari Lokasi / Kode / Item</label>
-                                <input id="rowSearchInput" class="input" type="search" placeholder="Contoh: KM 45, Cikande, Permanen, L1..." />
+                            <div class="compact-field">
+                                <label class="field-label" for="rowSearchInput">Cari STA / Tanggal / Item / Catatan (tekan /)</label>
+                                <input id="rowSearchInput" class="input" type="search" placeholder="Contoh: KM 45, Salob, Permanen, L1..." />
                             </div>
-                            <div>
+                            <div class="compact-field">
                                 <label class="field-label" for="rowItemFilter">Filter Item BOQ</label>
                                 <select id="rowItemFilter" class="select">
                                     <option value="">Semua Item</option>
                                 </select>
                             </div>
-                            <div>
+                            <div class="compact-field">
                                 <label class="field-label" for="rowDateFilter">Filter Tanggal</label>
                                 <select id="rowDateFilter" class="select">
                                     <option value="">Semua Tanggal</option>
                                 </select>
                             </div>
+                            <div class="compact-field">
+                                <label class="field-label" for="rowSortSelect">Urutkan Tabel</label>
+                                <select id="rowSortSelect" class="select">
+                                    <option value="scan">Urutan Scan (#)</option>
+                                    <option value="edited">Revisi OCR Dulu</option>
+                                    <option value="date">Tanggal (Terlama)</option>
+                                    <option value="sta">STA / KM (A-Z)</option>
+                                    <option value="vol_desc">Volume (Terbesar)</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="filter-meta-row">
-                            <div id="filterStatusText" class="filter-count">Menampilkan semua 0 baris</div>
                             <div class="filter-chips">
-                                <button type="button" class="btn btn-sm filter-chip hidden" id="filterEditedChip" aria-pressed="false">Revisi OCR</button>
-                                <button type="button" class="btn btn-sm filter-chip hidden" id="filterErrorChip" aria-pressed="false">Baris Error</button>
-                                <button type="button" class="btn btn-sm hidden" id="clearFilterBtn">Reset Filter</button>
+                                <span id="filterStatusText" class="filter-count">Menampilkan semua 0 baris</span>
+                                <button type="button" class="chip-btn chip-btn-warn hidden" id="filterEditedChip" aria-pressed="false">Revisi OCR</button>
+                                <button type="button" class="chip-btn chip-btn-err hidden" id="filterErrorChip" aria-pressed="false">Baris Error</button>
+                                <button type="button" class="chip-btn hidden" id="clearFilterBtn">Reset Filter</button>
+                            </div>
+                            <div class="toolbar-right-tools">
+                                <div class="seg-group" role="group" aria-label="Kerapatan baris tabel">
+                                    <button type="button" class="seg-btn is-active" id="densityCompactBtn" aria-pressed="true">Padat</button>
+                                    <button type="button" class="seg-btn" id="densityComfortBtn" aria-pressed="false">Nyaman</button>
+                                </div>
+                                <button type="button" class="btn btn-sm" id="addRowTopBtn">+ Tambah Baris</button>
                             </div>
                         </div>
                     </section>
 
-                    <div id="rowsContainer" class="rows-list"></div>
-
-                    <div id="filterEmptyState" class="panel hidden" style="text-align: center; padding: 20px; margin-top: 12px;">
-                        <p style="margin: 0 0 12px 0; color: var(--text-secondary);">Tidak ada baris yang cocok dengan filter saat ini.</p>
-                        <button type="button" class="btn btn-sm" id="emptyResetFilterBtn">Tampilkan Semua Baris</button>
+                    <div id="undoBar" class="undo-bar hidden" role="status" aria-live="polite">
+                        <span id="undoBarText">Baris dihapus.</span>
+                        <button type="button" class="bulk-btn" id="undoDeleteBtn">Urungkan (Ctrl+Z)</button>
                     </div>
 
-                    <section class="panel" style="margin-top: 16px;" aria-labelledby="summaryTitle">
-                        <h2 id="summaryTitle" style="margin: 0 0 10px 0; font-size: 1rem;">Ringkasan Volume per Item BOQ</h2>
-                        <div id="summaryGrid" class="summary-grid"></div>
+                    <div id="bulkBar" class="bulk-bar hidden" role="region" aria-label="Aksi massal baris terpilih">
+                        <span id="bulkBarCount" class="bulk-bar-count mono">0 baris dipilih</span>
+                        <div class="bulk-bar-actions">
+                            <button type="button" class="bulk-btn" id="bulkBaikBtn">Tandai BAIK</button>
+                            <button type="button" class="bulk-btn" id="bulkTdkBaikBtn">Tandai TDK BAIK</button>
+                            <button type="button" class="bulk-btn bulk-btn-danger" id="bulkDeleteBtn">Hapus Terpilih</button>
+                            <button type="button" class="bulk-btn" id="bulkClearBtn">Batal Pilih</button>
+                        </div>
+                    </div>
+
+                    <section class="grid-shell" aria-label="Tabel baris opname">
+                        <div class="grid-head-bar">
+                            <h2>Daftar Baris Pekerjaan <span id="rowCountLabel" class="tag mono">0</span></h2>
+                            <span class="kbd-hint">Klik baris untuk edit inline &middot; <span class="kbd">&uarr;</span> <span class="kbd">&darr;</span> pindah &middot; <span class="kbd">Alt+]</span> lompat revisi</span>
+                        </div>
+
+                        <div id="gridScroll" class="grid-scroll">
+                            <table id="opnameGridTable" class="opname-grid">
+                                <thead>
+                                    <tr>
+                                        <th class="sticky-left" style="width: 54px;">
+                                            <label class="row-idx-wrap" style="cursor: pointer;">
+                                                <input type="checkbox" id="selectAllChk" class="row-chk" aria-label="Pilih semua baris yang tampil" />
+                                                <span>#</span>
+                                            </label>
+                                        </th>
+                                        <th style="width: 94px;">Tanggal</th>
+                                        <th style="min-width: 102px;">STA / KM</th>
+                                        <th style="min-width: 150px;">Item BOQ &amp; Status</th>
+                                        <th style="min-width: 94px;">Dimensi</th>
+                                        <th class="col-num" style="min-width: 110px;">Vol. Opname</th>
+                                        <th class="sticky-right" style="width: 116px;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="gridTbody"></tbody>
+                            </table>
+                        </div>
+
+                        <div id="rowsContainer" class="mobile-list"></div>
+
+                        <div id="emptyRowsBox" class="hidden" style="text-align: center; padding: 28px 16px;">
+                            <p style="margin: 0 0 12px 0; color: var(--text-secondary);">Belum ada baris pekerjaan. Tambahkan minimal 1 baris untuk disimpan.</p>
+                            <button type="button" class="btn" id="emptyAddBtn">+ Tambah Baris Pertama</button>
+                        </div>
+
+                        <div id="filterEmptyState" class="hidden" style="text-align: center; padding: 24px 16px; border-top: 1px solid var(--grid-border);">
+                            <p style="margin: 0 0 12px 0; color: var(--text-secondary);">Tidak ada baris yang cocok dengan filter saat ini.</p>
+                            <button type="button" class="btn btn-sm" id="emptyResetFilterBtn">Tampilkan Semua Baris</button>
+                        </div>
                     </section>
 
-                    <div class="action-bar" id="actionBar">
-                        <div class="action-bar-inner">
-                            <div style="font-size: 0.875rem; color: var(--text-secondary);" id="dirtyIndicator">Semua perubahan dimuat</div>
-                            <div class="action-bar-buttons">
-                                <button type="button" class="btn" id="addRowBtn">+ Tambah Baris</button>
-                                <button type="submit" class="btn btn-primary" id="saveBtn">Simpan ke DATA UNTUK VOL</button>
-                            </div>
+                    <section class="panel summary-panel" aria-labelledby="summaryTitle">
+                        <div class="summary-head">
+                            <h2 id="summaryTitle">Ringkasan Volume per Item BOQ</h2>
+                            <span id="summaryActiveBadge" class="tag mono">0 baris aktif</span>
                         </div>
+                        <div id="summaryGrid" class="summary-grid"></div>
+                    </section>
+                </div>
+            </div>
+
+            <div class="action-bar" id="actionBar">
+                <div class="action-bar-inner">
+                    <div class="action-bar-status">
+                        <span id="dirtyIndicator">Semua perubahan dimuat</span>
+                        <span id="actionStatsPill" class="tag mono">0 baris</span>
+                    </div>
+                    <div class="action-bar-buttons">
+                        <button type="button" class="btn" id="addRowBtn">+ Tambah Baris</button>
+                        <button type="submit" class="btn btn-primary" id="saveBtn">Simpan ke DATA UNTUK VOL</button>
                     </div>
                 </div>
             </div>
@@ -1559,6 +2253,8 @@ main.review-main {{
         const statusBanner = document.getElementById("statusBanner");
         const rosterBanner = document.getElementById("rosterBanner");
         const workspaceGrid = document.getElementById("workspaceGrid");
+        const splitResizer = document.getElementById("splitResizer");
+        const desktopScanToggleBtn = document.getElementById("desktopScanToggleBtn");
         const topMetaTags = document.getElementById("topMetaTags");
         const pageSubEl = document.getElementById("pageSub");
 
@@ -1590,27 +2286,56 @@ main.review-main {{
         const vendorSelect = document.getElementById("vendorSelect");
         const mingguSelect = document.getElementById("mingguSelect");
         const slotIdPreview = document.getElementById("slotIdPreview");
+        const metaSummaryAset = document.getElementById("metaSummaryAset");
+        const metaSummaryWil = document.getElementById("metaSummaryWil");
+        const metaSummaryVend = document.getElementById("metaSummaryVend");
+        const metaSummaryBatch = document.getElementById("metaSummaryBatch");
+        const toggleHeaderMetaBtn = document.getElementById("toggleHeaderMetaBtn");
+        const headerGridWrap = document.getElementById("headerGridWrap");
         const xlsxArchiveLinkWrap = document.getElementById("xlsxArchiveLinkWrap");
+        const gridScroll = document.getElementById("gridScroll");
+        const opnameGridTable = document.getElementById("opnameGridTable");
+        const gridTbody = document.getElementById("gridTbody");
+        const selectAllChk = document.getElementById("selectAllChk");
         const rowsContainer = document.getElementById("rowsContainer");
+        const emptyRowsBox = document.getElementById("emptyRowsBox");
+        const emptyAddBtn = document.getElementById("emptyAddBtn");
         const rowCountLabel = document.getElementById("rowCountLabel");
         const ocrReviewBanner = document.getElementById("ocrReviewBanner");
         const ocrReviewBannerText = document.getElementById("ocrReviewBannerText");
+        const prevRevJumpBtn = document.getElementById("prevRevJumpBtn");
+        const nextRevJumpBtn = document.getElementById("nextRevJumpBtn");
+        const revJumpStatus = document.getElementById("revJumpStatus");
         const bannerFilterEditedBtn = document.getElementById("bannerFilterEditedBtn");
         const rowFilterBar = document.getElementById("rowFilterBar");
         const rowSearchInput = document.getElementById("rowSearchInput");
         const rowItemFilter = document.getElementById("rowItemFilter");
         const rowDateFilter = document.getElementById("rowDateFilter");
+        const rowSortSelect = document.getElementById("rowSortSelect");
         const filterEditedChip = document.getElementById("filterEditedChip");
         const filterErrorChip = document.getElementById("filterErrorChip");
         const clearFilterBtn = document.getElementById("clearFilterBtn");
         const filterStatusText = document.getElementById("filterStatusText");
         const filterEmptyState = document.getElementById("filterEmptyState");
         const emptyResetFilterBtn = document.getElementById("emptyResetFilterBtn");
+        const densityCompactBtn = document.getElementById("densityCompactBtn");
+        const densityComfortBtn = document.getElementById("densityComfortBtn");
+        const bulkBar = document.getElementById("bulkBar");
+        const bulkBarCount = document.getElementById("bulkBarCount");
+        const bulkBaikBtn = document.getElementById("bulkBaikBtn");
+        const bulkTdkBaikBtn = document.getElementById("bulkTdkBaikBtn");
+        const bulkDeleteBtn = document.getElementById("bulkDeleteBtn");
+        const bulkClearBtn = document.getElementById("bulkClearBtn");
+        const undoBar = document.getElementById("undoBar");
+        const undoBarText = document.getElementById("undoBarText");
+        const undoDeleteBtn = document.getElementById("undoDeleteBtn");
         const summaryGrid = document.getElementById("summaryGrid");
+        const summaryActiveBadge = document.getElementById("summaryActiveBadge");
         const addRowTopBtn = document.getElementById("addRowTopBtn");
         const addRowBtn = document.getElementById("addRowBtn");
         const saveBtn = document.getElementById("saveBtn");
         const dirtyIndicator = document.getElementById("dirtyIndicator");
+        const actionStatsPill = document.getElementById("actionStatsPill");
 
         const state = {{
             data: null,
@@ -1625,6 +2350,15 @@ main.review-main {{
             lastFocusedEl: null,
             modalZoom: 1,
             modalRotate: 0,
+            activeIndex: null,
+            focusField: null,
+            selectedSet: new Set(),
+            lastCheckedVisiblePos: null,
+            undoStack: [],
+            density: "compact",
+            sortBy: "scan",
+            revCursor: -1,
+            scanHiddenDesktop: false,
             filters: {{
                 query: "",
                 itemKey: "",
@@ -1651,14 +2385,6 @@ main.review-main {{
             if (state.dirty && !state.saving) {{
                 e.preventDefault();
                 e.returnValue = "";
-            }}
-        }});
-
-        formEl.addEventListener("focusin", function(e) {{
-            if (window.innerWidth < 960 && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) {{
-                setTimeout(function() {{
-                    e.target.scrollIntoView({{ block: "center", behavior: "smooth" }});
-                }}, 180);
             }}
         }});
 
@@ -1710,6 +2436,10 @@ main.review-main {{
             const firstDate = (state.rows[0] && state.rows[0].tanggal) || state.data.default_date || "";
             const yymm = computeBillingYYMM(firstDate);
             slotIdPreview.textContent = "XLS-" + yymm + "-" + state.data.aset + "-" + wilayahSelect.value + "-" + vendorSelect.value + "-" + mingguSelect.value;
+            metaSummaryAset.textContent = state.data.aset + " - " + (state.data.aset_title || "");
+            metaSummaryWil.textContent = wilayahSelect.value || "-";
+            metaSummaryVend.textContent = vendorSelect.value || "-";
+            metaSummaryBatch.textContent = mingguSelect.value || "-";
             updateRosterWarning();
         }}
 
@@ -1761,37 +2491,74 @@ main.review-main {{
             return opts.find(function(o) {{ return o.item_key === key; }}) || null;
         }}
 
-        function renderSummary() {{
-            const totals = new Map();
-            state.rows.forEach(function(r) {{
-                if (r.row_action === "REMOVED") return;
-                const vol = parseFloat(r.volume);
-                if (!r.item_key || isNaN(vol) || vol <= 0) return;
-                const boq = getBoqByKey(r.item_key);
-                const label = (boq ? boq.keyword : r.item_key) + " (" + r.item_key + ")";
-                const sat = (boq && boq.satuan) || r.satuan || "";
-                const mapKey = r.item_key + "::" + sat;
-                if (!totals.has(mapKey)) {{
-                    totals.set(mapKey, {{ label: label, sat: sat, vol: 0 }});
-                }}
-                totals.get(mapKey).vol += vol;
-            }});
+        function isRowEdited(row) {{
+            return Boolean(row && (row.handwritten_edited || row.row_action === "ADDED" || row.row_action === "REMOVED"));
+        }}
 
-            if (totals.size === 0) {{
-                summaryGrid.innerHTML = '<div class="topbar-sub">Belum ada volume valid untuk diringkas.</div>';
-                return;
+        function buildDiffParts(row) {{
+            const diffParts = [];
+            if (row.row_action === "REMOVED" || row.row_action === "ADDED") return diffParts;
+            if (row.vendor_keyword && row.vendor_item_key && row.vendor_item_key !== row.item_key) {{
+                diffParts.push("Item " + row.vendor_keyword + " -> " + (row.keyword || row.item_key));
             }}
-            const htmlParts = [];
-            totals.forEach(function(item) {{
-                const fmtVol = Number(item.vol.toFixed(4));
-                htmlParts.push(
-                    '<div class="summary-row">' +
-                    '<span style="font-weight: 600;">' + esc(item.label) + '</span>' +
-                    '<span class="mono" style="font-weight: 700;">' + esc(fmtVol + " " + item.sat) + '</span>' +
-                    '</div>'
-                );
+            if (row.vendor_lokasi && row.lokasi && row.vendor_lokasi !== row.lokasi) {{
+                diffParts.push("Lokasi " + row.vendor_lokasi + " -> " + row.lokasi);
+            }}
+            [["P", "p", "vendor_p"], ["L", "l", "vendor_l"], ["T", "t", "vendor_t"], ["Jml", "jml", "vendor_jml"]].forEach(function(pair) {{
+                const lbl = pair[0], k = pair[1], vk = pair[2];
+                if (row[vk] != null && row[vk] !== "" && row[k] != null && row[k] !== "") {{
+                    const vOld = Number(String(row[vk]).replace(",", "."));
+                    const vNew = Number(String(row[k]).replace(",", "."));
+                    if (!isNaN(vOld) && !isNaN(vNew) && Math.abs(vOld - vNew) > 0.001) {{
+                        diffParts.push(lbl + " " + vOld + " -> " + vNew);
+                    }}
+                }}
             }});
-            summaryGrid.innerHTML = htmlParts.join("");
+            if (row.vol_vendor != null && row.vol_vendor !== "" && row.volume != null && row.volume !== "") {{
+                const vvOld = Number(String(row.vol_vendor).replace(",", "."));
+                const vvNew = Number(String(row.volume).replace(",", "."));
+                if (!isNaN(vvOld) && !isNaN(vvNew) && Math.abs(vvOld - vvNew) > 0.001) {{
+                    diffParts.push("Vol " + vvOld + " -> " + vvNew + (row.satuan ? " " + row.satuan : ""));
+                }}
+            }}
+            return diffParts;
+        }}
+
+        function buildStatusBadges(row, compact) {{
+            const isRemoved = row.row_action === "REMOVED";
+            const isAdded = row.row_action === "ADDED";
+            const cls = compact ? "mini-tag" : "tag";
+            const cWarn = compact ? "mini-tag-warn" : "tag-warn";
+            const cAdd = compact ? "mini-tag-added" : "tag-added";
+            const cRem = compact ? "mini-tag-removed" : "tag-removed";
+            let out = "";
+            if (isRemoved) {{
+                if (row.removal_reason === "DISPOSAL" || /disposal/i.test(row.keterangan || "")) {{
+                    out += '<span class="' + cls + ' ' + cWarn + '">TUNDA / DISPOSAL</span>';
+                }} else {{
+                    out += '<span class="' + cls + ' ' + cRem + '">DIHAPUS / BATAL</span>';
+                }}
+            }} else if (isAdded) {{
+                out += '<span class="' + cls + ' ' + cAdd + '">+ TAMBAHAN</span>';
+            }} else if (row.handwritten_edited) {{
+                out += '<span class="' + cls + ' ' + cWarn + '">Revisi Tangan OCR</span>';
+            }}
+            if (!isRemoved && row.hasil_baik === true) {{
+                out += '<span class="' + cls + ' ' + cAdd + '">BAIK</span>';
+            }} else if (!isRemoved && row.hasil_baik === false) {{
+                out += '<span class="' + cls + ' ' + cRem + '">TDK BAIK</span>';
+            }}
+            return out;
+        }}
+
+        function formatDimsShort(row) {{
+            const plt = [row.p, row.l, row.t].filter(function(v) {{ return v !== "" && v != null; }});
+            const hasJml = row.jml !== "" && row.jml != null && Number(row.jml) !== 1;
+            if (plt.length > 0) {{
+                return plt.join("x") + (hasJml ? (" x" + row.jml) : "");
+            }}
+            if (row.jml !== "" && row.jml != null) return "Jml " + row.jml;
+            return "-";
         }}
 
         function calcDimVolume(row) {{
@@ -1804,6 +2571,50 @@ main.review-main {{
             let prod = 1;
             dims.forEach(function(n) {{ prod *= n; }});
             return Number(prod.toFixed(4));
+        }}
+
+        function renderSummary() {{
+            const totals = new Map();
+            let activeCount = 0;
+            let removedCount = 0;
+            state.rows.forEach(function(r) {{
+                if (r.row_action === "REMOVED") {{
+                    removedCount += 1;
+                    return;
+                }}
+                activeCount += 1;
+                const vol = parseFloat(r.volume);
+                if (!r.item_key || isNaN(vol) || vol <= 0) return;
+                const boq = getBoqByKey(r.item_key);
+                const label = (boq ? boq.keyword : r.item_key) + " (" + r.item_key + ")";
+                const sat = (boq && boq.satuan) || r.satuan || "";
+                const mapKey = r.item_key + "::" + sat;
+                if (!totals.has(mapKey)) {{
+                    totals.set(mapKey, {{ label: label, sat: sat, vol: 0, count: 0 }});
+                }}
+                const item = totals.get(mapKey);
+                item.vol += vol;
+                item.count += 1;
+            }});
+
+            summaryActiveBadge.textContent = activeCount + " aktif" + (removedCount ? (" / " + removedCount + " tunda-hapus") : "");
+            actionStatsPill.textContent = activeCount + " baris aktif" + (removedCount ? (" (" + removedCount + " nonaktif)") : "");
+
+            if (totals.size === 0) {{
+                summaryGrid.innerHTML = '<div class="topbar-sub">Belum ada volume valid untuk diringkas.</div>';
+                return;
+            }}
+            const htmlParts = [];
+            totals.forEach(function(item) {{
+                const fmtVol = Number(item.vol.toFixed(4));
+                htmlParts.push(
+                    '<div class="summary-row">' +
+                    '<span style="font-weight: 600;">' + esc(item.label) + ' <span style="color: var(--text-secondary); font-weight: 400;">(' + item.count + 'x)</span></span>' +
+                    '<span class="mono" style="font-weight: 700;">' + esc(fmtVol + " " + item.sat) + '</span>' +
+                    '</div>'
+                );
+            }});
+            summaryGrid.innerHTML = htmlParts.join("");
         }}
 
         function hasActiveFilters() {{
@@ -1822,7 +2633,7 @@ main.review-main {{
             }}
         }}
 
-        function resetFilters(skipApply) {{
+        function resetFilters(skipRender) {{
             state.filters.query = "";
             state.filters.itemKey = "";
             state.filters.tanggal = "";
@@ -1832,9 +2643,51 @@ main.review-main {{
             rowItemFilter.value = "";
             rowDateFilter.value = "";
             syncFilterChipButtons();
-            if (!skipApply) {{
-                applyRowFilter();
+            if (!skipRender) {{
+                renderVisibleRows();
             }}
+        }}
+
+        function getRevisionIndices() {{
+            const out = [];
+            state.rows.forEach(function(r, idx) {{
+                if (isRowEdited(r) || state.rowErrors[idx]) out.push(idx);
+            }});
+            return out;
+        }}
+
+        function updateRevJumpLabel() {{
+            const revs = getRevisionIndices();
+            if (revs.length === 0) {{
+                revJumpStatus.textContent = "0 / 0";
+                prevRevJumpBtn.disabled = true;
+                nextRevJumpBtn.disabled = true;
+                return;
+            }}
+            prevRevJumpBtn.disabled = false;
+            nextRevJumpBtn.disabled = false;
+            const pos = state.activeIndex !== null ? revs.indexOf(state.activeIndex) : -1;
+            revJumpStatus.textContent = (pos >= 0 ? (pos + 1) : 0) + " / " + revs.length;
+        }}
+
+        function jumpToRevision(delta) {{
+            const revs = getRevisionIndices();
+            if (revs.length === 0) return;
+            const curPos = state.activeIndex !== null ? revs.indexOf(state.activeIndex) : -1;
+            let nextPos;
+            if (curPos === -1) {{
+                nextPos = delta >= 0 ? 0 : revs.length - 1;
+            }} else {{
+                nextPos = (curPos + delta + revs.length) % revs.length;
+            }}
+            const targetIdx = revs[nextPos];
+            if (hasActiveFilters() && !rowMatchesFilter(state.rows[targetIdx], targetIdx)) {{
+                resetFilters(true);
+            }}
+            state.activeIndex = targetIdx;
+            state.focusField = "volume";
+            renderVisibleRows();
+            scrollRowIntoView(targetIdx);
         }}
 
         function populateFilterOptions() {{
@@ -1851,7 +2704,8 @@ main.review-main {{
             let editedCount = 0;
             let addedCount = 0;
             let removedCount = 0;
-            const hasErrors = Object.keys(state.rowErrors || {{}}).length > 0;
+            const errKeys = Object.keys(state.rowErrors || {{}});
+            const hasErrors = errKeys.length > 0;
 
             state.rows.forEach(function(r) {{
                 if (r.item_key && !itemMap.has(r.item_key)) {{
@@ -1859,14 +2713,10 @@ main.review-main {{
                     const lbl = (boq ? boq.keyword : (r.keyword || r.item_key)) + " [" + r.item_key + "]";
                     itemMap.set(r.item_key, lbl);
                 }}
-                if (r.tanggal) {{
-                    dateSet.add(r.tanggal);
-                }}
+                if (r.tanggal) dateSet.add(r.tanggal);
                 const isAdded = r.row_action === "ADDED";
                 const isRemoved = r.row_action === "REMOVED";
-                if (r.handwritten_edited || isAdded || isRemoved) {{
-                    editedCount += 1;
-                }}
+                if (r.handwritten_edited || isAdded || isRemoved) editedCount += 1;
                 if (isAdded) addedCount += 1;
                 if (isRemoved) removedCount += 1;
             }});
@@ -1878,9 +2728,7 @@ main.review-main {{
                 itemHtml += '<option value="' + esc(key) + '"' + sel + '>' + esc(lbl) + '</option>';
             }});
             rowItemFilter.innerHTML = itemHtml;
-            if (prevItem && !itemMap.has(prevItem)) {{
-                state.filters.itemKey = "";
-            }}
+            if (prevItem && !itemMap.has(prevItem)) state.filters.itemKey = "";
 
             const prevDate = state.filters.tanggal;
             let dateHtml = '<option value="">Semua Tanggal</option>';
@@ -1889,20 +2737,20 @@ main.review-main {{
                 dateHtml += '<option value="' + esc(dt) + '"' + sel + '>' + esc(dt) + '</option>';
             }});
             rowDateFilter.innerHTML = dateHtml;
-            if (prevDate && !dateSet.has(prevDate)) {{
-                state.filters.tanggal = "";
-            }}
+            if (prevDate && !dateSet.has(prevDate)) state.filters.tanggal = "";
 
             const hasEdited = editedCount > 0;
             filterEditedChip.textContent = "Revisi Tangan OCR (" + editedCount + ")";
             filterEditedChip.classList.toggle("hidden", !hasEdited);
             if (!hasEdited) state.filters.onlyEdited = false;
-            if (hasEdited) {{
+
+            if (hasEdited || hasErrors) {{
                 const modifiedCount = Math.max(0, editedCount - addedCount - removedCount);
                 const parts = [];
                 if (modifiedCount > 0) parts.push(modifiedCount + " ubah angka");
                 if (addedCount > 0) parts.push(addedCount + " tambah");
                 if (removedCount > 0) parts.push(removedCount + " hapus");
+                if (hasErrors) parts.push(errKeys.length + " error validasi");
                 ocrReviewBannerText.textContent =
                     "Ditemukan " + editedCount + " baris revisi tangan OCR" +
                     (parts.length ? " (" + parts.join(", ") + ")" : "") + ".";
@@ -1910,16 +2758,19 @@ main.review-main {{
             }} else {{
                 ocrReviewBanner.classList.add("hidden");
             }}
+
+            filterErrorChip.textContent = "Baris Error (" + errKeys.length + ")";
             filterErrorChip.classList.toggle("hidden", !hasErrors);
             if (!hasErrors) state.filters.onlyErrors = false;
             syncFilterChipButtons();
+            updateRevJumpLabel();
         }}
 
         function rowMatchesFilter(row, idx) {{
             const f = state.filters;
             if (f.itemKey && row.item_key !== f.itemKey) return false;
             if (f.tanggal && row.tanggal !== f.tanggal) return false;
-            if (f.onlyEdited && !row.handwritten_edited && row.row_action !== "ADDED" && row.row_action !== "REMOVED") return false;
+            if (f.onlyEdited && !isRowEdited(row)) return false;
             if (f.onlyErrors && !state.rowErrors[idx]) return false;
 
             const q = String(f.query || "").trim().toLowerCase();
@@ -1938,287 +2789,535 @@ main.review-main {{
                 row.keterangan,
             ].map(function(v) {{ return String(v || "").toLowerCase(); }}).join(" ");
 
-            const tokens = q.split(/\s+/).filter(Boolean);
-            return tokens.every(function(tok) {{
-                return hay.indexOf(tok) !== -1;
-            }});
+            const tokens = q.split(/\\s+/).filter(Boolean);
+            return tokens.every(function(tok) {{ return hay.indexOf(tok) !== -1; }});
         }}
 
-        function applyRowFilter() {{
-            const total = state.rows.length;
-            if (total === 0) {{
-                filterEmptyState.classList.add("hidden");
-                return;
+        function parseStaRank(loc) {{
+            const m = String(loc || "").match(/(\\d+)\\s*\\+\\s*(\\d+)/);
+            if (m) return parseInt(m[1], 10) * 1000 + parseInt(m[2], 10);
+            const m2 = String(loc || "").match(/(\\d+(?:\\.\\d+)?)/);
+            if (m2) return parseFloat(m2[1]) * 1000;
+            return 9999999;
+        }}
+
+        function getVisibleIndices() {{
+            const list = [];
+            state.rows.forEach(function(row, idx) {{
+                if (rowMatchesFilter(row, idx)) list.push(idx);
+            }});
+            const mode = state.sortBy || "scan";
+            if (mode === "scan") return list;
+            list.sort(function(a, b) {{
+                const ra = state.rows[a];
+                const rb = state.rows[b];
+                if (mode === "edited") {{
+                    const ea = (state.rowErrors[a] ? 2 : (isRowEdited(ra) ? 1 : 0));
+                    const eb = (state.rowErrors[b] ? 2 : (isRowEdited(rb) ? 1 : 0));
+                    if (eb !== ea) return eb - ea;
+                    return a - b;
+                }}
+                if (mode === "date") {{
+                    const cmp = String(ra.tanggal || "").localeCompare(String(rb.tanggal || ""));
+                    return cmp !== 0 ? cmp : (a - b);
+                }}
+                if (mode === "sta") {{
+                    const sa = parseStaRank(ra.lokasi);
+                    const sb = parseStaRank(rb.lokasi);
+                    if (sa !== sb) return sa - sb;
+                    const sc = String(ra.lokasi || "").localeCompare(String(rb.lokasi || ""));
+                    return sc !== 0 ? sc : (a - b);
+                }}
+                if (mode === "vol_desc") {{
+                    const va = parseFloat(ra.volume) || 0;
+                    const vb = parseFloat(rb.volume) || 0;
+                    if (vb !== va) return vb - va;
+                    return a - b;
+                }}
+                return a - b;
+            }});
+            return list;
+        }}
+
+        function updateBulkBar(visibleIndices) {{
+            const cnt = state.selectedSet.size;
+            bulkBar.classList.toggle("hidden", cnt === 0);
+            if (cnt > 0) {{
+                bulkBarCount.textContent = cnt + " baris dipilih";
             }}
-            const cards = rowsContainer.querySelectorAll(".row-card");
-            let visibleCount = 0;
-            cards.forEach(function(card, i) {{
-                const idx = parseInt(card.dataset.index || String(i), 10);
-                const row = state.rows[idx];
-                const match = row ? rowMatchesFilter(row, idx) : true;
-                card.classList.toggle("hidden", !match);
-                if (match) visibleCount += 1;
+            if (visibleIndices && visibleIndices.length > 0) {{
+                const allSel = visibleIndices.every(function(idx) {{ return state.selectedSet.has(idx); }});
+                const someSel = visibleIndices.some(function(idx) {{ return state.selectedSet.has(idx); }});
+                selectAllChk.checked = allSel;
+                selectAllChk.indeterminate = !allSel && someSel;
+            }} else {{
+                selectAllChk.checked = false;
+                selectAllChk.indeterminate = false;
+            }}
+        }}
+
+        function showUndoBar(label) {{
+            undoBarText.textContent = label;
+            undoBar.classList.remove("hidden");
+        }}
+
+        function buildInlineEditorHtml(row, idx, visibleIndices) {{
+            const boqOpts = (state.data && state.data.boq_options) || [];
+            const boqOptionsHtml = boqOpts.map(function(opt) {{
+                const sel = opt.item_key === row.item_key ? " selected" : "";
+                return '<option value="' + esc(opt.item_key) + '"' + sel + '>' +
+                    esc(opt.keyword + " [" + opt.item_key + "] (" + opt.satuan + ")") +
+                    '</option>';
+            }}).join("");
+
+            const rowErr = state.rowErrors[idx];
+            const errHtml = rowErr
+                ? '<div class="banner banner-error" style="margin-bottom: 10px; padding: 8px 10px;" role="alert">' + esc(rowErr) + '</div>'
+                : "";
+            const diffParts = buildDiffParts(row);
+            const diffHtml = diffParts.length > 0
+                ? '<div class="diff-strip">Vendor -> Opname: ' + esc(diffParts.join(" | ")) + '</div>'
+                : "";
+            const autoHint = row._autoCalc ? "Auto dari P x L x T x Jml" : "";
+            const hasilVal = row.hasil_baik === true ? "BAIK" : (row.hasil_baik === false ? "TDK_BAIK" : "");
+            const isRemoved = row.row_action === "REMOVED";
+            const visPos = visibleIndices.indexOf(idx);
+            const hasPrev = visPos > 0;
+            const hasNext = visPos >= 0 && visPos < visibleIndices.length - 1;
+
+            return '<div class="inline-drawer" data-editor-idx="' + idx + '">' +
+                '<div class="inline-drawer-head">' +
+                    '<div class="inline-drawer-title">' +
+                        '<span class="mono">Edit Baris #' + (idx + 1) + '</span>' +
+                        buildStatusBadges(row, false) +
+                    '</div>' +
+                    '<div class="inline-drawer-nav">' +
+                        (isRemoved ? '<button type="button" class="btn btn-sm restore-row-btn" data-idx="' + idx + '">Pulihkan Baris</button>' : '') +
+                        '<button type="button" class="btn btn-sm nav-prev-row-btn"' + (hasPrev ? '' : ' disabled') + '>&uarr; Sebelumnya</button>' +
+                        '<button type="button" class="btn btn-sm nav-next-row-btn"' + (hasNext ? '' : ' disabled') + '>Berikutnya &darr;</button>' +
+                        '<button type="button" class="btn btn-sm dup-row-btn" data-idx="' + idx + '">Duplikat</button>' +
+                        '<button type="button" class="btn btn-sm btn-danger del-row-btn" data-idx="' + idx + '">Hapus</button>' +
+                        '<button type="button" class="btn btn-sm close-editor-btn">Tutup (Esc)</button>' +
+                    '</div>' +
+                '</div>' +
+                errHtml +
+                diffHtml +
+                '<div class="editor-fields-grid">' +
+                    '<div class="ef-tgl">' +
+                        '<label class="field-label" for="tgl_' + idx + '">Tanggal Pekerjaan</label>' +
+                        '<input id="tgl_' + idx + '" class="input input-mono" type="date" value="' + esc(row.tanggal || "") + '" data-field="tanggal" />' +
+                    '</div>' +
+                    '<div class="ef-temuan">' +
+                        '<label class="field-label" for="kode_' + idx + '">Tanggal Temuan</label>' +
+                        '<input id="kode_' + idx + '" class="input input-mono" type="text" placeholder="YYYY-MM-DD (opsional)" value="' + esc((row.tanggal_temuan || row.kode_temuan) === "-" ? "" : (row.tanggal_temuan || row.kode_temuan || "")) + '" data-field="kode_temuan" />' +
+                    '</div>' +
+                    '<div class="ef-loc">' +
+                        '<label class="field-label" for="loc_' + idx + '">STA / KM</label>' +
+                        '<input id="loc_' + idx + '" class="input input-mono" type="text" placeholder="KM 45+200" value="' + esc(row.lokasi || "") + '" data-field="lokasi" />' +
+                    '</div>' +
+                    '<div class="ef-jal">' +
+                        '<label class="field-label" for="jal_' + idx + '">Jalur</label>' +
+                        '<input id="jal_' + idx + '" class="input" type="text" placeholder="A/B" value="' + esc(row.jalur || "") + '" data-field="jalur" />' +
+                    '</div>' +
+                    '<div class="ef-laj">' +
+                        '<label class="field-label" for="laj_' + idx + '">Lajur</label>' +
+                        '<input id="laj_' + idx + '" class="input" type="text" placeholder="L1/Bahu" value="' + esc(row.lajur || "") + '" data-field="lajur" />' +
+                    '</div>' +
+                    '<div class="ef-boq">' +
+                        '<label class="field-label" for="boq_' + idx + '">Item Pekerjaan (BOQ)</label>' +
+                        '<select id="boq_' + idx + '" class="select" data-field="item_key">' + boqOptionsHtml + '</select>' +
+                    '</div>' +
+                    '<div class="ef-dim"><label class="field-label" for="p_' + idx + '">P</label><input id="p_' + idx + '" class="input input-mono" type="number" step="any" inputmode="decimal" value="' + esc(row.p == null ? "" : row.p) + '" data-field="p" /></div>' +
+                    '<div class="ef-dim"><label class="field-label" for="l_' + idx + '">L</label><input id="l_' + idx + '" class="input input-mono" type="number" step="any" inputmode="decimal" value="' + esc(row.l == null ? "" : row.l) + '" data-field="l" /></div>' +
+                    '<div class="ef-dim"><label class="field-label" for="t_' + idx + '">T</label><input id="t_' + idx + '" class="input input-mono" type="number" step="any" inputmode="decimal" value="' + esc(row.t == null ? "" : row.t) + '" data-field="t" /></div>' +
+                    '<div class="ef-dim"><label class="field-label" for="jml_' + idx + '">Jml</label><input id="jml_' + idx + '" class="input input-mono" type="number" step="any" inputmode="decimal" value="' + esc(row.jml == null ? "" : row.jml) + '" data-field="jml" /></div>' +
+                    '<div class="ef-vol">' +
+                        '<label class="field-label" for="vol_' + idx + '">Vol. Opname</label>' +
+                        '<div class="vol-row-group">' +
+                            '<input id="vol_' + idx + '" class="input input-mono" type="number" step="any" min="0" inputmode="decimal" value="' + esc(row.volume == null ? "" : row.volume) + '" data-field="volume" />' +
+                            '<span class="unit-pill" id="unit_' + idx + '">' + esc(row.satuan || "-") + '</span>' +
+                        '</div>' +
+                        '<div class="calc-hint" id="hint_' + idx + '">' + esc(autoHint) + '</div>' +
+                    '</div>' +
+                    '<div class="ef-hasil">' +
+                        '<label class="field-label" for="hasil_' + idx + '">Hasil Lapangan</label>' +
+                        '<select id="hasil_' + idx + '" class="select" data-field="hasil_baik">' +
+                            '<option value=""' + (hasilVal === "" ? " selected" : "") + '>-</option>' +
+                            '<option value="BAIK"' + (hasilVal === "BAIK" ? " selected" : "") + '>BAIK</option>' +
+                            '<option value="TDK_BAIK"' + (hasilVal === "TDK_BAIK" ? " selected" : "") + '>TDK BAIK</option>' +
+                        '</select>' +
+                    '</div>' +
+                    '<div class="ef-ket">' +
+                        '<label class="field-label" for="ket_' + idx + '">Keterangan</label>' +
+                        '<input id="ket_' + idx + '" class="input" type="text" placeholder="Catatan lapangan (opsional)" value="' + esc(row.keterangan || "") + '" data-field="keterangan" />' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        }}
+
+        function updateRowDisplayCells(idx) {{
+            const row = state.rows[idx];
+            if (!row) return;
+            const tr = gridTbody.querySelector('tr.data-row[data-idx="' + idx + '"]');
+            if (tr) {{
+                tr.outerHTML = buildDesktopRowHtml(row, idx, idx === state.activeIndex);
+            }}
+            const mSummary = rowsContainer.querySelector('.m-card[data-idx="' + idx + '"] .m-card-summary');
+            if (mSummary) {{
+                mSummary.innerHTML = buildMobileSummaryInnerHtml(row, idx);
+            }}
+        }}
+
+        function bindInlineEditorEvents(container, idx, visibleIndices) {{
+            const row = state.rows[idx];
+            if (!container || !row) return;
+
+            container.querySelectorAll("[data-field]").forEach(function(el) {{
+                const field = el.dataset.field;
+                const onChange = function() {{
+                    delete state.rowErrors[idx];
+                    markDirty();
+                    if (field === "p" || field === "l" || field === "t" || field === "jml") {{
+                        row[field] = el.value === "" ? null : el.value;
+                        const computed = calcDimVolume(row);
+                        if (computed !== null && computed > 0) {{
+                            row.volume = computed;
+                            row._autoCalc = true;
+                            const vEl = container.querySelector("#vol_" + idx);
+                            const hEl = container.querySelector("#hint_" + idx);
+                            if (vEl) vEl.value = String(computed);
+                            if (hEl) hEl.textContent = "Auto dari P x L x T x Jml";
+                        }}
+                    }} else if (field === "volume") {{
+                        row.volume = el.value === "" ? null : el.value;
+                        row._autoCalc = false;
+                        const hEl = container.querySelector("#hint_" + idx);
+                        if (hEl) hEl.textContent = "";
+                    }} else if (field === "tanggal") {{
+                        row.tanggal = el.value;
+                        updateSlotPreview();
+                    }} else if (field === "item_key") {{
+                        row.item_key = el.value;
+                        const chosen = getBoqByKey(el.value);
+                        if (chosen) {{
+                            row.keyword = chosen.keyword;
+                            row.uraian = chosen.uraian;
+                            row.satuan = chosen.satuan;
+                            const uEl = container.querySelector("#unit_" + idx);
+                            if (uEl) uEl.textContent = chosen.satuan;
+                        }}
+                    }} else if (field === "hasil_baik") {{
+                        row.hasil_baik = el.value === "BAIK" ? true : (el.value === "TDK_BAIK" ? false : null);
+                    }} else {{
+                        row[field] = el.value;
+                    }}
+                    updateRowDisplayCells(idx);
+                    renderSummary();
+                }};
+
+                el.addEventListener("input", onChange);
+                if (el.tagName === "SELECT") {{
+                    el.addEventListener("change", onChange);
+                }}
+                el.addEventListener("keydown", function(ev) {{
+                    if (ev.key === "Enter" && el.tagName === "INPUT") {{
+                        ev.preventDefault();
+                        stepActiveRow(1, visibleIndices, field);
+                    }} else if (ev.key === "Escape") {{
+                        ev.preventDefault();
+                        state.activeIndex = null;
+                        renderVisibleRows();
+                    }}
+                }});
             }});
 
+            const prevBtn = container.querySelector(".nav-prev-row-btn");
+            if (prevBtn) prevBtn.addEventListener("click", function() {{ stepActiveRow(-1, visibleIndices, "volume"); }});
+            const nextBtn = container.querySelector(".nav-next-row-btn");
+            if (nextBtn) nextBtn.addEventListener("click", function() {{ stepActiveRow(1, visibleIndices, "volume"); }});
+            const closeBtn = container.querySelector(".close-editor-btn");
+            if (closeBtn) closeBtn.addEventListener("click", function() {{
+                state.activeIndex = null;
+                renderVisibleRows();
+            }});
+            const resBtn = container.querySelector(".restore-row-btn");
+            if (resBtn) resBtn.addEventListener("click", function() {{ restoreRow(idx); }});
+            const dupBtn = container.querySelector(".dup-row-btn");
+            if (dupBtn) dupBtn.addEventListener("click", function() {{ duplicateRow(idx); }});
+            const delBtn = container.querySelector(".del-row-btn");
+            if (delBtn) delBtn.addEventListener("click", function() {{ deleteRow(idx); }});
+
+            if (state.focusField) {{
+                const target = container.querySelector('[data-field="' + state.focusField + '"]');
+                state.focusField = null;
+                if (target) {{
+                    try {{ target.focus({{ preventScroll: true }}); }} catch (_) {{ target.focus(); }}
+                    if (target.tagName === "INPUT" && target.type !== "date") {{
+                        try {{ target.select(); }} catch (_) {{}}
+                    }}
+                }}
+            }}
+        }}
+
+        function stepActiveRow(delta, visibleIndices, fieldToFocus) {{
+            const list = visibleIndices || getVisibleIndices();
+            if (list.length === 0) return;
+            const cur = state.activeIndex !== null ? list.indexOf(state.activeIndex) : -1;
+            const nextPos = cur === -1 ? 0 : Math.min(list.length - 1, Math.max(0, cur + delta));
+            state.activeIndex = list[nextPos];
+            state.focusField = fieldToFocus || null;
+            renderVisibleRows();
+            scrollRowIntoView(state.activeIndex);
+        }}
+
+        function scrollRowIntoView(idx) {{
+            const isDesktop = window.innerWidth >= 960;
+            if (isDesktop) {{
+                const tr = gridTbody.querySelector('tr.data-row[data-idx="' + idx + '"]');
+                if (tr && gridScroll) {{
+                    const rowTop = tr.offsetTop - 40;
+                    const rowBot = rowTop + tr.offsetHeight + 180;
+                    if (rowTop < gridScroll.scrollTop) {{
+                        gridScroll.scrollTop = Math.max(0, rowTop);
+                    }} else if (rowBot > gridScroll.scrollTop + gridScroll.clientHeight) {{
+                        gridScroll.scrollTop = Math.max(0, rowTop - 16);
+                    }}
+                }}
+            }} else {{
+                const card = rowsContainer.querySelector('.m-card[data-idx="' + idx + '"]');
+                if (card) card.scrollIntoView({{ block: "nearest", behavior: "smooth" }});
+            }}
+        }}
+
+        function buildDesktopRowHtml(row, idx, isActive) {{
+            const isRemoved = row.row_action === "REMOVED";
+            const isAdded = row.row_action === "ADDED";
+            const isErr = Boolean(state.rowErrors[idx]);
+            const isEd = Boolean(row.handwritten_edited);
+            const cls = [
+                "data-row",
+                isActive ? "is-active" : "",
+                isErr ? "has-error" : "",
+                isRemoved ? "is-removed" : (isAdded ? "is-added" : (isEd ? "is-edited" : "")),
+            ].filter(Boolean).join(" ");
+
+            const boq = getBoqByKey(row.item_key);
+            const itemTitle = (boq ? boq.keyword : (row.keyword || row.item_key || "-")) + (row.item_key ? (" [" + row.item_key + "]") : "");
+            const jalLaj = [row.jalur, row.lajur].filter(Boolean).join(" ");
+            const locChanged = !isRemoved && !isAdded && row.vendor_lokasi && row.lokasi && row.vendor_lokasi !== row.lokasi;
+            const volChanged = !isRemoved && !isAdded && row.vol_vendor != null && row.vol_vendor !== "" && row.volume != null && row.volume !== "" &&
+                !isNaN(Number(row.vol_vendor)) && !isNaN(Number(row.volume)) && Math.abs(Number(row.vol_vendor) - Number(row.volume)) > 0.001;
+            const checkedAttr = state.selectedSet.has(idx) ? " checked" : "";
+            const errNote = isErr ? '<span class="cell-sub" style="color: var(--err-text); font-weight: 600;">' + esc(state.rowErrors[idx]) + '</span>' : "";
+            const ketSub = row.keterangan ? '<span class="cell-sub" title="' + esc(row.keterangan) + '">' + esc(row.keterangan.length > 42 ? (row.keterangan.slice(0, 42) + "...") : row.keterangan) + '</span>' : "";
+            const temuanSub = (row.tanggal_temuan || row.kode_temuan) && (row.tanggal_temuan || row.kode_temuan) !== "-"
+                ? '<span class="cell-sub mono">Tem: ' + esc(row.tanggal_temuan || row.kode_temuan) + '</span>'
+                : "";
+
+            const actionHtml = isRemoved
+                ? '<button type="button" class="icon-act-btn restore-row-btn" data-idx="' + idx + '">Pulihkan</button>' +
+                  '<button type="button" class="icon-act-btn is-danger del-row-btn" data-idx="' + idx + '">Hapus</button>'
+                : '<button type="button" class="icon-act-btn edit-row-btn" data-idx="' + idx + '">' + (isActive ? 'Tutup' : 'Edit') + '</button>' +
+                  '<button type="button" class="icon-act-btn dup-row-btn" data-idx="' + idx + '" title="Duplikat baris">+</button>' +
+                  '<button type="button" class="icon-act-btn is-danger del-row-btn" data-idx="' + idx + '" title="Hapus baris">&times;</button>';
+
+            return '<tr class="' + cls + '" data-idx="' + idx + '">' +
+                '<td class="sticky-left">' +
+                    '<span class="row-idx-wrap">' +
+                        '<input type="checkbox" class="row-chk" data-chk-idx="' + idx + '"' + checkedAttr + ' aria-label="Pilih baris ' + (idx + 1) + '" />' +
+                        '<span class="row-num mono">' + (idx + 1) + '</span>' +
+                    '</span>' +
+                '</td>' +
+                '<td data-focus="tanggal" class="col-nowrap">' +
+                    '<span class="cell-main mono">' + esc(row.tanggal || "-") + '</span>' +
+                    temuanSub +
+                '</td>' +
+                '<td data-focus="lokasi" class="col-nowrap">' +
+                    '<span class="cell-main mono">' + esc(row.lokasi || "-") + '</span>' +
+                    (locChanged ? '<span class="cell-sub"><span class="cell-diff-old">' + esc(row.vendor_lokasi) + '</span>revisi</span>' : '') +
+                    (jalLaj ? '<span class="cell-sub">' + esc(jalLaj) + '</span>' : '') +
+                '</td>' +
+                '<td data-focus="item_key">' +
+                    '<span class="cell-main">' + esc(itemTitle) + '</span>' +
+                    '<div class="mini-badges">' + buildStatusBadges(row, true) + '</div>' +
+                    errNote +
+                    ketSub +
+                '</td>' +
+                '<td data-focus="p" class="mono col-nowrap">' +
+                    '<span class="cell-main">' + esc(formatDimsShort(row)) + '</span>' +
+                '</td>' +
+                '<td data-focus="volume" class="col-num mono">' +
+                    (volChanged ? '<span class="cell-diff-old">' + esc(row.vol_vendor) + '</span>' : '') +
+                    '<span class="cell-vol">' + esc(row.volume == null || row.volume === "" ? "-" : row.volume) + '</span>' +
+                    '<span class="cell-unit">' + esc(row.satuan || "") + '</span>' +
+                '</td>' +
+                '<td class="sticky-right">' +
+                    '<div class="row-inline-actions">' + actionHtml + '</div>' +
+                '</td>' +
+            '</tr>';
+        }}
+
+        function buildMobileSummaryInnerHtml(row, idx) {{
+            const boq = getBoqByKey(row.item_key);
+            const itemTitle = (boq ? boq.keyword : (row.keyword || row.item_key || "-"));
+            const jalLaj = [row.jalur, row.lajur].filter(Boolean).join(" ");
+            return '<div class="m-card-left">' +
+                '<div class="m-card-line1">' +
+                    '<span class="mono">#' + (idx + 1) + '</span>' +
+                    '<span class="mono">' + esc(row.lokasi || "-") + (jalLaj ? (" " + esc(jalLaj)) : "") + '</span>' +
+                    buildStatusBadges(row, true) +
+                '</div>' +
+                '<div class="m-card-line2">' + esc((row.tanggal || "-") + " · " + itemTitle + (row.keterangan ? (" · " + row.keterangan) : "")) + '</div>' +
+            '</div>' +
+            '<div class="m-card-right">' +
+                '<div class="cell-vol mono">' + esc(row.volume == null || row.volume === "" ? "-" : row.volume) + '<span class="cell-unit">' + esc(row.satuan || "") + '</span></div>' +
+                '<div class="cell-sub">' + (idx === state.activeIndex ? "Tutup" : "Edit") + '</div>' +
+            '</div>';
+        }}
+
+        function renderVisibleRows() {{
+            const total = state.rows.length;
+            rowCountLabel.textContent = String(total);
+            opnameGridTable.classList.toggle("is-comfortable", state.density === "comfortable");
+
+            if (total === 0) {{
+                gridTbody.innerHTML = "";
+                rowsContainer.innerHTML = "";
+                emptyRowsBox.classList.remove("hidden");
+                filterEmptyState.classList.add("hidden");
+                updateBulkBar([]);
+                return;
+            }}
+            emptyRowsBox.classList.add("hidden");
+
+            const visibleIndices = getVisibleIndices();
             const active = hasActiveFilters();
             clearFilterBtn.classList.toggle("hidden", !active);
-            filterEmptyState.classList.toggle("hidden", visibleCount > 0);
+            filterEmptyState.classList.toggle("hidden", visibleIndices.length > 0);
             filterStatusText.textContent = active
-                ? ("Menampilkan " + visibleCount + " dari " + total + " baris (semua " + total + " baris tetap tersimpan)")
+                ? ("Menampilkan " + visibleIndices.length + " dari " + total + " baris (semua " + total + " baris tetap tersimpan)")
                 : ("Menampilkan semua " + total + " baris");
+
+            // Render desktop high-density grid (display-only cells + 1 live inline editor drawer)
+            const tableParts = [];
+            visibleIndices.forEach(function(idx) {{
+                const row = state.rows[idx];
+                const isActive = idx === state.activeIndex;
+                tableParts.push(buildDesktopRowHtml(row, idx, isActive));
+                if (isActive) {{
+                    tableParts.push('<tr class="inline-editor-row"><td colspan="7">' + buildInlineEditorHtml(row, idx, visibleIndices) + '</td></tr>');
+                }}
+            }});
+            gridTbody.innerHTML = tableParts.join("");
+
+            // Render mobile compact accordion list (only active card expands full inputs)
+            const mobileParts = [];
+            visibleIndices.forEach(function(idx) {{
+                const row = state.rows[idx];
+                const isActive = idx === state.activeIndex;
+                const isRemoved = row.row_action === "REMOVED";
+                const isAdded = row.row_action === "ADDED";
+                const isErr = Boolean(state.rowErrors[idx]);
+                const cls = [
+                    "m-card",
+                    isActive ? "is-active" : "",
+                    isErr ? "has-error" : "",
+                    isRemoved ? "is-removed" : (isAdded ? "is-added" : (row.handwritten_edited ? "is-edited" : "")),
+                ].filter(Boolean).join(" ");
+                mobileParts.push(
+                    '<div class="' + cls + '" data-idx="' + idx + '">' +
+                        '<button type="button" class="m-card-summary" data-toggle-idx="' + idx + '" aria-expanded="' + (isActive ? "true" : "false") + '">' +
+                            buildMobileSummaryInnerHtml(row, idx) +
+                        '</button>' +
+                        (isActive ? ('<div class="m-card-body">' + buildInlineEditorHtml(row, idx, visibleIndices) + '</div>') : '') +
+                    '</div>'
+                );
+            }});
+            rowsContainer.innerHTML = mobileParts.join("");
+
+            if (state.activeIndex !== null && visibleIndices.indexOf(state.activeIndex) !== -1) {{
+                const isDesktop = window.innerWidth >= 960;
+                const activeDrawer = isDesktop
+                    ? gridTbody.querySelector('.inline-drawer[data-editor-idx="' + state.activeIndex + '"]')
+                    : rowsContainer.querySelector('.inline-drawer[data-editor-idx="' + state.activeIndex + '"]');
+                if (activeDrawer) {{
+                    bindInlineEditorEvents(activeDrawer, state.activeIndex, visibleIndices);
+                }}
+            }}
+
+            updateBulkBar(visibleIndices);
+            updateRevJumpLabel();
         }}
 
         function renderRows() {{
-            rowCountLabel.textContent = String(state.rows.length);
-            if (state.rows.length === 0) {{
-                rowsContainer.innerHTML =
-                    '<div class="panel" style="text-align: center; padding: 24px;">' +
-                    '<p style="margin: 0 0 12px 0; color: var(--text-secondary);">Belum ada baris pekerjaan. Tambahkan minimal 1 baris untuk disimpan.</p>' +
-                    '<button type="button" class="btn" id="emptyAddBtn">+ Tambah Baris Pertama</button>' +
-                    '</div>';
-                document.getElementById("emptyAddBtn").addEventListener("click", addNewRow);
-                populateFilterOptions();
-                renderSummary();
-                updateSlotPreview();
-                return;
-            }}
-
-            const boqOpts = (state.data && state.data.boq_options) || [];
-            rowsContainer.innerHTML = "";
-
-            state.rows.forEach(function(row, idx) {{
-                const card = document.createElement("div");
-                const rowErr = state.rowErrors[idx];
-                const isRemoved = row.row_action === "REMOVED";
-                const isAdded = row.row_action === "ADDED";
-                card.className = "row-card" + (rowErr ? " has-error" : "") + (isRemoved ? " is-removed" : "");
-                card.dataset.index = String(idx);
-
-                const [jalurVal, lajurVal] = row.jalur !== undefined ? [row.jalur, row.lajur || ""] : splitJalurLajur(row.jalur_lajur);
-                row.jalur = jalurVal;
-                row.lajur = lajurVal;
-
-                const boqOptionsHtml = boqOpts.map(function(opt) {{
-                    const sel = opt.item_key === row.item_key ? " selected" : "";
-                    return '<option value="' + esc(opt.item_key) + '"' + sel + '>' +
-                        esc(opt.keyword + " [" + opt.item_key + "] (" + opt.satuan + ")") +
-                        '</option>';
-                }}).join("");
-
-                const hasAnyDim = [row.p, row.l, row.t, row.jml].some(function(v) {{ return v !== "" && v != null; }});
-                const dimText = hasAnyDim
-                    ? "Dimensi terisi (" + [row.p, row.l, row.t, row.jml].filter(function(v) {{ return v !== "" && v != null; }}).join(" x ") + ")"
-                    : "Dimensi (P x L x T x Jml) - Opsional";
-                const autoHint = row._autoCalc ? "Auto dari P x L x T x Jml" : "";
-                const errHtml = rowErr
-                    ? '<div class="banner banner-error" style="margin-bottom: 10px; padding: 8px 10px;" role="alert">' + esc(rowErr) + '</div>'
-                    : "";
-
-                let statusBadges = "";
-                if (isRemoved) {{
-                    if (row.removal_reason === "DISPOSAL" || /disposal/i.test(row.keterangan || "")) {{
-                        statusBadges += '<span class="tag tag-warn">TUNDA / DISPOSAL</span>';
-                    }} else {{
-                        statusBadges += '<span class="tag tag-removed">DIHAPUS / BATAL</span>';
-                    }}
-                }} else if (isAdded) {{
-                    statusBadges += '<span class="tag tag-added">+ TAMBAHAN</span>';
-                }} else if (row.handwritten_edited) {{
-                    statusBadges += '<span class="tag tag-warn">Revisi Tangan OCR</span>';
-                }}
-                if (!isRemoved && row.hasil_baik === true) {{
-                    statusBadges += '<span class="tag tag-added">BAIK</span>';
-                }} else if (!isRemoved && row.hasil_baik === false) {{
-                    statusBadges += '<span class="tag tag-removed">TDK BAIK</span>';
-                }}
-
-                const diffParts = [];
-                if (!isRemoved && !isAdded) {{
-                    if (row.vendor_keyword && row.vendor_item_key && row.vendor_item_key !== row.item_key) {{
-                        diffParts.push("Item " + row.vendor_keyword + " -> " + (row.keyword || row.item_key));
-                    }}
-                    if (row.vendor_lokasi && row.lokasi && row.vendor_lokasi !== row.lokasi) {{
-                        diffParts.push("Lokasi " + row.vendor_lokasi + " -> " + row.lokasi);
-                    }}
-                    [["P", "p", "vendor_p"], ["L", "l", "vendor_l"], ["T", "t", "vendor_t"], ["Jml", "jml", "vendor_jml"]].forEach(function(pair) {{
-                        const lbl = pair[0], k = pair[1], vk = pair[2];
-                        if (row[vk] != null && row[vk] !== "" && row[k] != null && row[k] !== "") {{
-                            const vOld = Number(String(row[vk]).replace(",", "."));
-                            const vNew = Number(String(row[k]).replace(",", "."));
-                            if (!isNaN(vOld) && !isNaN(vNew) && Math.abs(vOld - vNew) > 0.001) {{
-                                diffParts.push(lbl + " " + vOld + " -> " + vNew);
-                            }}
-                        }}
-                    }});
-                    if (row.vol_vendor != null && row.vol_vendor !== "" && row.volume != null && row.volume !== "") {{
-                        const vvOld = Number(String(row.vol_vendor).replace(",", "."));
-                        const vvNew = Number(String(row.volume).replace(",", "."));
-                        if (!isNaN(vvOld) && !isNaN(vvNew) && Math.abs(vvOld - vvNew) > 0.001) {{
-                            diffParts.push("Vol " + vvOld + " -> " + vvNew + (row.satuan ? " " + row.satuan : ""));
-                        }}
-                    }}
-                }}
-                const diffHtml = diffParts.length > 0
-                    ? '<div class="diff-strip">Vendor -> Opname: ' + esc(diffParts.join(" | ")) + '</div>'
-                    : "";
-
-                const restoreBtnHtml = isRemoved
-                    ? '<button type="button" class="btn btn-sm restore-row-btn" aria-label="Pulihkan baris ' + (idx + 1) + '">Pulihkan Baris</button>'
-                    : "";
-
-                card.innerHTML =
-                    '<div class="row-card-top">' +
-                        '<div class="row-card-title">' +
-                            '<span class="mono">Baris #' + (idx + 1) + '</span>' +
-                            statusBadges +
-                        '</div>' +
-                        '<div class="row-card-actions">' +
-                            restoreBtnHtml +
-                            '<button type="button" class="btn btn-sm dup-row-btn" aria-label="Duplikat baris ' + (idx + 1) + '">Duplikat</button>' +
-                            '<button type="button" class="btn btn-sm btn-danger del-row-btn" aria-label="Hapus baris ' + (idx + 1) + '">Hapus</button>' +
-                        '</div>' +
-                    '</div>' +
-                    errHtml +
-                    diffHtml +
-                    '<div class="row-fields">' +
-                        '<div class="f-tanggal">' +
-                            '<label class="field-label" for="tgl_' + idx + '">Tanggal Pekerjaan</label>' +
-                            '<input id="tgl_' + idx + '" class="input input-mono" type="date" value="' + esc(row.tanggal || "") + '" data-field="tanggal" />' +
-                        '</div>' +
-                        '<div class="f-kode">' +
-                            '<label class="field-label" for="kode_' + idx + '">Tanggal Temuan</label>' +
-                            '<input id="kode_' + idx + '" class="input input-mono" type="text" placeholder="YYYY-MM-DD (opsional)" value="' + esc((row.tanggal_temuan || row.kode_temuan) === "-" ? "" : (row.tanggal_temuan || row.kode_temuan || "")) + '" data-field="kode_temuan" />' +
-                        '</div>' +
-                        '<div class="f-lokasi">' +
-                            '<label class="field-label" for="loc_' + idx + '">STA / KM</label>' +
-                            '<input id="loc_' + idx + '" class="input" type="text" placeholder="KM 45+200" value="' + esc(row.lokasi || "") + '" data-field="lokasi" />' +
-                        '</div>' +
-                        '<div class="f-jalur">' +
-                            '<label class="field-label" for="jal_' + idx + '">Jalur</label>' +
-                            '<input id="jal_' + idx + '" class="input" type="text" placeholder="A / B" value="' + esc(row.jalur || "") + '" data-field="jalur" />' +
-                        '</div>' +
-                        '<div class="f-lajur">' +
-                            '<label class="field-label" for="laj_' + idx + '">Lajur</label>' +
-                            '<input id="laj_' + idx + '" class="input" type="text" placeholder="L1 / Bahu" value="' + esc(row.lajur || "") + '" data-field="lajur" />' +
-                        '</div>' +
-                        '<div class="f-boq">' +
-                            '<label class="field-label" for="boq_' + idx + '">Item Pekerjaan (BOQ)</label>' +
-                            '<select id="boq_' + idx + '" class="select" data-field="item_key">' + boqOptionsHtml + '</select>' +
-                        '</div>' +
-                        '<div class="dims-wrap' + (hasAnyDim ? ' is-open' : '') + '">' +
-                            '<button type="button" class="dims-toggle" aria-expanded="' + (hasAnyDim ? 'true' : 'false') + '">' +
-                                '<span>' + esc(dimText) + '</span><span>Ubah</span>' +
-                            '</button>' +
-                            '<div class="dims-grid">' +
-                                '<div class="f-dim"><label class="field-label" for="p_' + idx + '">P</label><input id="p_' + idx + '" class="input input-mono" type="number" step="any" inputmode="decimal" value="' + esc(row.p == null ? "" : row.p) + '" data-field="p" /></div>' +
-                                '<div class="f-dim"><label class="field-label" for="l_' + idx + '">L</label><input id="l_' + idx + '" class="input input-mono" type="number" step="any" inputmode="decimal" value="' + esc(row.l == null ? "" : row.l) + '" data-field="l" /></div>' +
-                                '<div class="f-dim"><label class="field-label" for="t_' + idx + '">T</label><input id="t_' + idx + '" class="input input-mono" type="number" step="any" inputmode="decimal" value="' + esc(row.t == null ? "" : row.t) + '" data-field="t" /></div>' +
-                                '<div class="f-dim"><label class="field-label" for="jml_' + idx + '">Jml</label><input id="jml_' + idx + '" class="input input-mono" type="number" step="any" inputmode="decimal" value="' + esc(row.jml == null ? "" : row.jml) + '" data-field="jml" /></div>' +
-                            '</div>' +
-                        '</div>' +
-                        '<div class="f-vol">' +
-                            '<label class="field-label" for="vol_' + idx + '">Vol. Opname</label>' +
-                            '<div class="vol-row-group">' +
-                                '<input id="vol_' + idx + '" class="input input-mono" type="number" step="any" min="0" inputmode="decimal" value="' + esc(row.volume == null ? "" : row.volume) + '" data-field="volume" />' +
-                                '<span class="unit-pill" id="unit_' + idx + '">' + esc(row.satuan || "-") + '</span>' +
-                            '</div>' +
-                            '<div class="calc-hint" id="hint_' + idx + '">' + esc(autoHint) + '</div>' +
-                        '</div>' +
-                        '<div class="f-ket">' +
-                            '<label class="field-label" for="ket_' + idx + '">Keterangan</label>' +
-                            '<input id="ket_' + idx + '" class="input" type="text" placeholder="Catatan lapangan (opsional)" value="' + esc(row.keterangan || "") + '" data-field="keterangan" />' +
-                        '</div>' +
-                    '</div>';
-
-                const restoreBtn = card.querySelector(".restore-row-btn");
-                if (restoreBtn) {{
-                    restoreBtn.addEventListener("click", function() {{
-                        row.row_action = "";
-                        const dimV = calcDimVolume(row);
-                        if (row.vol_vendor != null && Number(row.vol_vendor) > 0) {{
-                            row.volume = Number(row.vol_vendor);
-                        }} else if (dimV !== null && dimV > 0) {{
-                            row.volume = dimV;
-                        }}
-                        state.rowErrors = {{}};
-                        markDirty();
-                        renderRows();
-                    }});
-                }}
-
-                card.querySelector(".dup-row-btn").addEventListener("click", function() {{
-                    const copy = Object.assign({{}}, row, {{ handwritten_edited: false, row_action: "" }});
-                    state.rows.splice(idx + 1, 0, copy);
-                    state.rowErrors = {{}};
-                    markDirty();
-                    renderRows();
-                }});
-
-                card.querySelector(".del-row-btn").addEventListener("click", function() {{
-                    state.rows.splice(idx, 1);
-                    state.rowErrors = {{}};
-                    markDirty();
-                    renderRows();
-                }});
-
-                const dimToggleBtn = card.querySelector(".dims-toggle");
-                const dimsWrapEl = card.querySelector(".dims-wrap");
-                dimToggleBtn.addEventListener("click", function() {{
-                    const open = dimsWrapEl.classList.toggle("is-open");
-                    dimToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-                }});
-
-                card.querySelectorAll("[data-field]").forEach(function(el) {{
-                    const field = el.dataset.field;
-                    el.addEventListener("input", function() {{
-                        state.rowErrors = {{}};
-                        card.classList.remove("has-error");
-                        markDirty();
-                        if (field === "p" || field === "l" || field === "t" || field === "jml") {{
-                            row[field] = el.value === "" ? null : el.value;
-                            const computed = calcDimVolume(row);
-                            if (computed !== null && computed > 0) {{
-                                row.volume = computed;
-                                row._autoCalc = true;
-                                card.querySelector("#vol_" + idx).value = String(computed);
-                                card.querySelector("#hint_" + idx).textContent = "Auto dari P x L x T x Jml";
-                            }}
-                        }} else if (field === "volume") {{
-                            row.volume = el.value === "" ? null : el.value;
-                            row._autoCalc = false;
-                            card.querySelector("#hint_" + idx).textContent = "";
-                        }} else if (field === "tanggal") {{
-                            row.tanggal = el.value;
-                            updateSlotPreview();
-                        }} else {{
-                            row[field] = el.value;
-                        }}
-                        renderSummary();
-                    }});
-
-                    if (field === "item_key") {{
-                        el.addEventListener("change", function() {{
-                            row.item_key = el.value;
-                            const chosen = getBoqByKey(el.value);
-                            if (chosen) {{
-                                row.keyword = chosen.keyword;
-                                row.uraian = chosen.uraian;
-                                row.satuan = chosen.satuan;
-                                card.querySelector("#unit_" + idx).textContent = chosen.satuan;
-                            }}
-                            markDirty();
-                            renderSummary();
-                        }});
-                    }}
-                }});
-
-                rowsContainer.appendChild(card);
+            state.rows.forEach(function(row) {{
+                const pair = row.jalur !== undefined ? [row.jalur, row.lajur || ""] : splitJalurLajur(row.jalur_lajur);
+                row.jalur = pair[0];
+                row.lajur = pair[1];
             }});
-
             populateFilterOptions();
-            applyRowFilter();
+            renderVisibleRows();
             renderSummary();
             updateSlotPreview();
+        }}
+
+        function restoreRow(idx) {{
+            const row = state.rows[idx];
+            if (!row) return;
+            row.row_action = "";
+            const dimV = calcDimVolume(row);
+            if (row.vol_vendor != null && Number(row.vol_vendor) > 0) {{
+                row.volume = Number(row.vol_vendor);
+            }} else if (dimV !== null && dimV > 0) {{
+                row.volume = dimV;
+            }}
+            state.rowErrors = {{}};
+            markDirty();
+            renderRows();
+        }}
+
+        function duplicateRow(idx) {{
+            const row = state.rows[idx];
+            if (!row) return;
+            const copy = Object.assign({{}}, row, {{ handwritten_edited: false, row_action: "" }});
+            state.rows.splice(idx + 1, 0, copy);
+            state.rowErrors = {{}};
+            state.selectedSet.clear();
+            state.activeIndex = idx + 1;
+            state.focusField = "lokasi";
+            markDirty();
+            renderRows();
+            scrollRowIntoView(idx + 1);
+        }}
+
+        function deleteRow(idx) {{
+            const removed = state.rows.splice(idx, 1);
+            if (!removed.length) return;
+            state.undoStack.push({{ items: [{{ idx: idx, row: removed[0] }}] }});
+            state.rowErrors = {{}};
+            state.selectedSet.clear();
+            if (state.activeIndex === idx) state.activeIndex = null;
+            else if (state.activeIndex !== null && state.activeIndex > idx) state.activeIndex -= 1;
+            markDirty();
+            renderRows();
+            showUndoBar("Baris #" + (idx + 1) + " dihapus.");
+        }}
+
+        function undoLastDelete() {{
+            const snap = state.undoStack.pop();
+            if (!snap || !snap.items || !snap.items.length) return;
+            snap.items.sort(function(a, b) {{ return a.idx - b.idx; }});
+            snap.items.forEach(function(it) {{
+                state.rows.splice(Math.min(it.idx, state.rows.length), 0, it.row);
+            }});
+            state.activeIndex = snap.items[0].idx;
+            state.rowErrors = {{}};
+            markDirty();
+            renderRows();
+            scrollRowIntoView(state.activeIndex);
+            if (state.undoStack.length === 0) {{
+                undoBar.classList.add("hidden");
+            }}
         }}
 
         function addNewRow() {{
@@ -2243,22 +3342,246 @@ main.review-main {{
                 _autoCalc: false,
             }});
             resetFilters(true);
+            state.activeIndex = state.rows.length - 1;
+            state.focusField = "lokasi";
             markDirty();
             renderRows();
-            const cards = rowsContainer.querySelectorAll(".row-card");
-            if (cards.length > 0) {{
-                cards[cards.length - 1].scrollIntoView({{ block: "nearest", behavior: "smooth" }});
-            }}
+            scrollRowIntoView(state.activeIndex);
         }}
+
+        // Delegated click handler on desktop table body
+        gridTbody.addEventListener("click", function(ev) {{
+            const chk = ev.target.closest("input[data-chk-idx]");
+            if (chk) {{
+                ev.stopPropagation();
+                const idx = parseInt(chk.getAttribute("data-chk-idx"), 10);
+                const vis = getVisibleIndices();
+                const pos = vis.indexOf(idx);
+                if (ev.shiftKey && state.lastCheckedVisiblePos !== null && pos !== -1) {{
+                    const lo = Math.min(state.lastCheckedVisiblePos, pos);
+                    const hi = Math.max(state.lastCheckedVisiblePos, pos);
+                    for (let i = lo; i <= hi; i += 1) {{
+                        if (chk.checked) state.selectedSet.add(vis[i]);
+                        else state.selectedSet.delete(vis[i]);
+                    }}
+                    renderVisibleRows();
+                }} else {{
+                    if (chk.checked) state.selectedSet.add(idx);
+                    else state.selectedSet.delete(idx);
+                    updateBulkBar(vis);
+                }}
+                state.lastCheckedVisiblePos = pos;
+                return;
+            }}
+
+            const resBtn = ev.target.closest("tr.data-row .restore-row-btn");
+            if (resBtn) {{
+                ev.stopPropagation();
+                restoreRow(parseInt(resBtn.getAttribute("data-idx"), 10));
+                return;
+            }}
+            const dupBtn = ev.target.closest("tr.data-row .dup-row-btn");
+            if (dupBtn) {{
+                ev.stopPropagation();
+                duplicateRow(parseInt(dupBtn.getAttribute("data-idx"), 10));
+                return;
+            }}
+            const delBtn = ev.target.closest("tr.data-row .del-row-btn");
+            if (delBtn) {{
+                ev.stopPropagation();
+                deleteRow(parseInt(delBtn.getAttribute("data-idx"), 10));
+                return;
+            }}
+            const editBtn = ev.target.closest("tr.data-row .edit-row-btn");
+            if (editBtn) {{
+                ev.stopPropagation();
+                const idx = parseInt(editBtn.getAttribute("data-idx"), 10);
+                state.activeIndex = state.activeIndex === idx ? null : idx;
+                state.focusField = state.activeIndex !== null ? "volume" : null;
+                renderVisibleRows();
+                return;
+            }}
+
+            const rowTr = ev.target.closest("tr.data-row");
+            if (rowTr) {{
+                const idx = parseInt(rowTr.getAttribute("data-idx"), 10);
+                const td = ev.target.closest("td[data-focus]");
+                const targetField = td ? td.getAttribute("data-focus") : "volume";
+                if (state.activeIndex === idx) {{
+                    state.activeIndex = null;
+                    state.focusField = null;
+                }} else {{
+                    state.activeIndex = idx;
+                    state.focusField = targetField;
+                }}
+                renderVisibleRows();
+            }}
+        }});
+
+        // Delegated click handler on mobile compact list
+        rowsContainer.addEventListener("click", function(ev) {{
+            const btn = ev.target.closest("button[data-toggle-idx]");
+            if (!btn) return;
+            const idx = parseInt(btn.getAttribute("data-toggle-idx"), 10);
+            state.activeIndex = state.activeIndex === idx ? null : idx;
+            state.focusField = null;
+            renderVisibleRows();
+            if (state.activeIndex !== null) scrollRowIntoView(state.activeIndex);
+        }});
+
+        // Bulk actions
+        selectAllChk.addEventListener("change", function() {{
+            const vis = getVisibleIndices();
+            if (selectAllChk.checked) {{
+                vis.forEach(function(idx) {{ state.selectedSet.add(idx); }});
+            }} else {{
+                vis.forEach(function(idx) {{ state.selectedSet.delete(idx); }});
+            }}
+            renderVisibleRows();
+        }});
+
+        bulkBaikBtn.addEventListener("click", function() {{
+            state.selectedSet.forEach(function(idx) {{
+                if (state.rows[idx]) state.rows[idx].hasil_baik = true;
+            }});
+            markDirty();
+            state.selectedSet.clear();
+            renderRows();
+        }});
+
+        bulkTdkBaikBtn.addEventListener("click", function() {{
+            state.selectedSet.forEach(function(idx) {{
+                if (state.rows[idx]) state.rows[idx].hasil_baik = false;
+            }});
+            markDirty();
+            state.selectedSet.clear();
+            renderRows();
+        }});
+
+        bulkDeleteBtn.addEventListener("click", function() {{
+            const idxs = Array.from(state.selectedSet).sort(function(a, b) {{ return b - a; }});
+            if (idxs.length === 0) return;
+            if (!window.confirm("Hapus " + idxs.length + " baris terpilih?")) return;
+            const saved = [];
+            idxs.forEach(function(idx) {{
+                const rem = state.rows.splice(idx, 1);
+                if (rem.length) saved.push({{ idx: idx, row: rem[0] }});
+            }});
+            state.undoStack.push({{ items: saved }});
+            state.selectedSet.clear();
+            state.activeIndex = null;
+            state.rowErrors = {{}};
+            markDirty();
+            renderRows();
+            showUndoBar(saved.length + " baris dihapus.");
+        }});
+
+        bulkClearBtn.addEventListener("click", function() {{
+            state.selectedSet.clear();
+            renderVisibleRows();
+        }});
+
+        undoDeleteBtn.addEventListener("click", undoLastDelete);
+
+        // Density toggle
+        densityCompactBtn.addEventListener("click", function() {{
+            state.density = "compact";
+            densityCompactBtn.classList.add("is-active");
+            densityCompactBtn.setAttribute("aria-pressed", "true");
+            densityComfortBtn.classList.remove("is-active");
+            densityComfortBtn.setAttribute("aria-pressed", "false");
+            renderVisibleRows();
+        }});
+        densityComfortBtn.addEventListener("click", function() {{
+            state.density = "comfortable";
+            densityComfortBtn.classList.add("is-active");
+            densityComfortBtn.setAttribute("aria-pressed", "true");
+            densityCompactBtn.classList.remove("is-active");
+            densityCompactBtn.setAttribute("aria-pressed", "false");
+            renderVisibleRows();
+        }});
+
+        // Draggable split pane (desktop)
+        (function setupSplitResizer() {{
+            let dragging = false;
+            function setSplitPct(pct) {{
+                const clamped = Math.min(62, Math.max(24, pct));
+                document.documentElement.style.setProperty("--split-left", clamped.toFixed(1) + "%");
+            }}
+            splitResizer.addEventListener("pointerdown", function(ev) {{
+                dragging = true;
+                splitResizer.setPointerCapture(ev.pointerId);
+            }});
+            splitResizer.addEventListener("pointermove", function(ev) {{
+                if (!dragging) return;
+                const rect = workspaceGrid.getBoundingClientRect();
+                if (rect.width <= 0) return;
+                setSplitPct(((ev.clientX - rect.left) / rect.width) * 100);
+            }});
+            splitResizer.addEventListener("pointerup", function() {{ dragging = false; }});
+            splitResizer.addEventListener("dblclick", function() {{ setSplitPct(38); }});
+            splitResizer.addEventListener("keydown", function(ev) {{
+                const cur = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--split-left")) || 38;
+                if (ev.key === "ArrowLeft") {{ ev.preventDefault(); setSplitPct(cur - 3); }}
+                else if (ev.key === "ArrowRight") {{ ev.preventDefault(); setSplitPct(cur + 3); }}
+            }});
+        }})();
+
+        desktopScanToggleBtn.addEventListener("click", function() {{
+            state.scanHiddenDesktop = !state.scanHiddenDesktop;
+            workspaceGrid.classList.toggle("scan-hidden", state.scanHiddenDesktop);
+            desktopScanToggleBtn.setAttribute("aria-pressed", state.scanHiddenDesktop ? "false" : "true");
+            desktopScanToggleBtn.textContent = state.scanHiddenDesktop ? "Tampilkan Scan" : "Sembunyikan Scan";
+        }});
+
+        // Global keyboard shortcuts (/, Alt+[, Alt+], Ctrl+Z, ArrowUp/ArrowDown)
+        document.addEventListener("keydown", function(ev) {{
+            if (ev.key === "Escape" && !lightboxModal.classList.contains("hidden")) {{
+                closeLightbox();
+                return;
+            }}
+            const tag = (document.activeElement && document.activeElement.tagName) || "";
+            const inField = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+
+            if (ev.altKey && ev.key === "]") {{
+                ev.preventDefault();
+                jumpToRevision(1);
+                return;
+            }}
+            if (ev.altKey && ev.key === "[") {{
+                ev.preventDefault();
+                jumpToRevision(-1);
+                return;
+            }}
+            if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z" && !inField && state.undoStack.length > 0) {{
+                ev.preventDefault();
+                undoLastDelete();
+                return;
+            }}
+            if (ev.key === "/" && !inField && !rowFilterBar.classList.contains("hidden")) {{
+                ev.preventDefault();
+                rowSearchInput.focus();
+                rowSearchInput.select();
+                return;
+            }}
+            if (!inField && (ev.key === "ArrowDown" || ev.key === "ArrowUp") && state.rows.length > 0) {{
+                ev.preventDefault();
+                stepActiveRow(ev.key === "ArrowDown" ? 1 : -1, getVisibleIndices(), null);
+            }}
+        }});
 
         function populatePage(data) {{
             state.data = data;
             state.rows = (data.entries || []).map(function(e) {{
-                const [jal, laj] = splitJalurLajur(e.jalur_lajur);
-                return Object.assign({{}}, e, {{ jalur: jal, lajur: laj, _autoCalc: false }});
+                const pair = splitJalurLajur(e.jalur_lajur);
+                return Object.assign({{}}, e, {{ jalur: pair[0], lajur: pair[1], _autoCalc: false }});
             }});
             state.dirty = false;
             state.rowErrors = {{}};
+            state.selectedSet.clear();
+            state.activeIndex = null;
+            state.undoStack = [];
+            undoBar.classList.add("hidden");
             resetFilters(true);
 
             const isPending = data.record_type === "PENDING";
@@ -2290,7 +3613,7 @@ main.review-main {{
             }}).join("");
 
             if (data.xlsx_web_url) {{
-                xlsxArchiveLinkWrap.innerHTML = '<a class="btn btn-sm" href="' + esc(data.xlsx_web_url) + '" target="_blank" rel="noopener">Buka Arsip Excel</a>';
+                xlsxArchiveLinkWrap.innerHTML = '<a class="btn btn-sm" href="' + esc(data.xlsx_web_url) + '" target="_blank" rel="noopener">Arsip Excel</a>';
             }} else {{
                 xlsxArchiveLinkWrap.innerHTML = "";
             }}
@@ -2299,12 +3622,16 @@ main.review-main {{
                 workspaceGrid.classList.remove("no-media");
                 workspaceGrid.classList.add("has-media");
                 scanPanel.classList.remove("hidden");
+                splitResizer.classList.remove("hidden");
+                desktopScanToggleBtn.classList.remove("hidden");
                 rawMediaLink.href = data.media_url + "&raw=1";
                 loadMediaPage(0);
             }} else {{
                 workspaceGrid.classList.remove("has-media");
                 workspaceGrid.classList.add("no-media");
                 scanPanel.classList.add("hidden");
+                splitResizer.classList.add("hidden");
+                desktopScanToggleBtn.classList.add("hidden");
             }}
 
             renderRows();
@@ -2406,18 +3733,24 @@ main.review-main {{
                 if (!res.ok) {{
                     const errList = (res.body && res.body.errors) || [];
                     const msgLines = [];
+                    let firstErrIdx = null;
                     errList.forEach(function(it) {{
                         const msg = "Baris " + it.row + ": " + it.message;
                         msgLines.push(msg);
                         if (typeof it.row === "number" && it.row >= 1) {{
                             state.rowErrors[it.row - 1] = it.message;
+                            if (firstErrIdx === null) firstErrIdx = it.row - 1;
                         }}
                     }});
                     if (msgLines.length === 0) {{
                         msgLines.push((res.body && res.body.detail) || "Terjadi kesalahan validasi saat menyimpan.");
                     }}
                     resetFilters(true);
+                    if (firstErrIdx !== null) {{
+                        state.activeIndex = firstErrIdx;
+                    }}
                     renderRows();
+                    if (firstErrIdx !== null) scrollRowIntoView(firstErrIdx);
                     showBanner("error", "ERROR: Simpan Dibatalkan, Perbaiki Baris Berikut", msgLines);
                     return;
                 }}
@@ -2431,7 +3764,7 @@ main.review-main {{
                     infoLines.push("Notifikasi konfirmasi telah dikirim ke WhatsApp.");
                 }}
                 if (b.xlsx_url) {{
-                    xlsxArchiveLinkWrap.innerHTML = '<a class="btn btn-sm" href="' + esc(b.xlsx_url) + '" target="_blank" rel="noopener">Buka Arsip Excel Baru</a>';
+                    xlsxArchiveLinkWrap.innerHTML = '<a class="btn btn-sm" href="' + esc(b.xlsx_url) + '" target="_blank" rel="noopener">Arsip Excel Baru</a>';
                 }}
                 showBanner("success", "OK: Data Berhasil Disimpan ke DATA_UNTUK_VOL", infoLines);
 
@@ -2453,36 +3786,48 @@ main.review-main {{
         wilayahSelect.addEventListener("change", function() {{ markDirty(); updateSlotPreview(); }});
         vendorSelect.addEventListener("change", function() {{ markDirty(); updateSlotPreview(); }});
         mingguSelect.addEventListener("change", function() {{ markDirty(); updateSlotPreview(); }});
+        toggleHeaderMetaBtn.addEventListener("click", function() {{
+            const collapsed = headerGridWrap.classList.toggle("is-collapsed");
+            toggleHeaderMetaBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+            toggleHeaderMetaBtn.textContent = collapsed ? "Ubah Header" : "Tutup Header";
+        }});
         addRowTopBtn.addEventListener("click", addNewRow);
         addRowBtn.addEventListener("click", addNewRow);
+        emptyAddBtn.addEventListener("click", addNewRow);
         retryBtn.addEventListener("click", fetchRecord);
+        prevRevJumpBtn.addEventListener("click", function() {{ jumpToRevision(-1); }});
+        nextRevJumpBtn.addEventListener("click", function() {{ jumpToRevision(1); }});
 
         rowSearchInput.addEventListener("input", function() {{
             state.filters.query = rowSearchInput.value || "";
-            applyRowFilter();
+            renderVisibleRows();
         }});
         rowItemFilter.addEventListener("change", function() {{
             state.filters.itemKey = rowItemFilter.value || "";
-            applyRowFilter();
+            renderVisibleRows();
         }});
         rowDateFilter.addEventListener("change", function() {{
             state.filters.tanggal = rowDateFilter.value || "";
-            applyRowFilter();
+            renderVisibleRows();
+        }});
+        rowSortSelect.addEventListener("change", function() {{
+            state.sortBy = rowSortSelect.value || "scan";
+            renderVisibleRows();
         }});
         filterEditedChip.addEventListener("click", function() {{
             state.filters.onlyEdited = !state.filters.onlyEdited;
             syncFilterChipButtons();
-            applyRowFilter();
+            renderVisibleRows();
         }});
         bannerFilterEditedBtn.addEventListener("click", function() {{
             state.filters.onlyEdited = !state.filters.onlyEdited;
             syncFilterChipButtons();
-            applyRowFilter();
+            renderVisibleRows();
         }});
         filterErrorChip.addEventListener("click", function() {{
             state.filters.onlyErrors = !state.filters.onlyErrors;
             syncFilterChipButtons();
-            applyRowFilter();
+            renderVisibleRows();
         }});
         clearFilterBtn.addEventListener("click", function() {{ resetFilters(false); }});
         emptyResetFilterBtn.addEventListener("click", function() {{ resetFilters(false); }});
@@ -2529,11 +3874,6 @@ main.review-main {{
         closeLightboxBtn.addEventListener("click", closeLightbox);
         lightboxModal.addEventListener("click", function(e) {{
             if (e.target === lightboxModal) closeLightbox();
-        }});
-        document.addEventListener("keydown", function(e) {{
-            if (e.key === "Escape" && !lightboxModal.classList.contains("hidden")) {{
-                closeLightbox();
-            }}
         }});
         modalZoomOutBtn.addEventListener("click", function() {{
             state.modalZoom = Math.max(0.75, Number((state.modalZoom - 0.25).toFixed(2)));
