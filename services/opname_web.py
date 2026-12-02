@@ -1519,4 +1519,136 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
             },
         )
 
+    @router.post("/api/opname/pending/{pending_id}/delete")
+    def api_delete_pending(pending_id: str, token: str = Query("")):
+        if not verify_opname_token("DASHBOARD", token):
+            raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
+        pid = (pending_id or "").strip().upper()
+        if not pid:
+            raise HTTPException(status_code=400, detail="ID pending tidak valid.")
+        conn = sqlite3.connect(_db_url())
+        try:
+            cur = conn.execute(
+                "UPDATE opname_pending SET status = 'VOID' WHERE UPPER(pending_id) = ? AND status = 'PENDING'",
+                (pid,),
+            )
+            conn.commit()
+            changed = cur.rowcount
+        finally:
+            conn.close()
+        if changed <= 0:
+            raise HTTPException(status_code=404, detail=f"Draft '{pid}' tidak ditemukan atau sudah diproses.")
+        return {"status": "deleted", "record_type": "PENDING", "record_id": pid}
+
+    @router.post("/api/opname/slots/{slot_id}/delete")
+    def api_delete_slot(slot_id: str, token: str = Query("")):
+        if not verify_opname_token("DASHBOARD", token):
+            raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
+        sid = (slot_id or "").strip().upper()
+        if not sid:
+            raise HTTPException(status_code=400, detail="Slot ID tidak valid.")
+        db_path = _db_url()
+        conn = sqlite3.connect(db_path)
+        try:
+            entry_rows = conn.execute(
+                """
+                SELECT DISTINCT table_name, COALESCE(drive_id, ''), COALESCE(item_id, '')
+                FROM opname_entries
+                WHERE UPPER(opname_id) = ? AND status = 'ACTIVE'
+                """,
+                (sid,),
+            ).fetchall()
+            slot_row = conn.execute(
+                "SELECT slot_id, cycle_key FROM opname_slots WHERE UPPER(slot_id) = ? AND status = 'ACTIVE'",
+                (sid,),
+            ).fetchone()
+        finally:
+            conn.close()
+
+        if not entry_rows and not slot_row:
+            raise HTTPException(status_code=404, detail=f"Slot '{sid}' tidak ditemukan atau sudah dihapus.")
+
+        deleted_excel = 0
+        delete_rows_fn = deps.get("delete_slot_rows")
+        if entry_rows and delete_rows_fn:
+            for tbl_name, drv_id, itm_id in entry_rows:
+                if not tbl_name:
+                    continue
+                target_di = (drv_id, itm_id) if (drv_id and itm_id) else None
+                try:
+                    deleted_excel += int(
+                        delete_rows_fn(
+                            settings.OPNAME_EXCEL_SHARE_LINK,
+                            tbl_name,
+                            sid,
+                            target_drive_item=target_di,
+                        )
+                        or 0
+                    )
+                except Exception as exc:
+                    raise HTTPException(
+                        status_code=502,
+                        detail=f"Gagal menghapus baris Excel untuk '{sid}': {exc}",
+                    )
+
+        now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        conn = sqlite3.connect(db_path)
+        try:
+            conn.execute(
+                "UPDATE opname_entries SET status = 'VOID' WHERE UPPER(opname_id) = ? AND status = 'ACTIVE'",
+                (sid,),
+            )
+            conn.execute(
+                "UPDATE opname_slots SET status = 'VOID', updated_at = ? WHERE UPPER(slot_id) = ? AND status = 'ACTIVE'",
+                (now_str, sid),
+            )
+            conn.execute(
+                "UPDATE opname_deferred_disposal SET status = 'VOID' WHERE UPPER(source_slot_id) = ? AND status = 'PENDING'",
+                (sid,),
+            )
+            for p_id, p_json in conn.execute(
+                "SELECT pending_id, payload_json FROM opname_pending WHERE status = 'CONFIRMED'"
+            ).fetchall():
+                p_slots = _safe_json_loads(p_json, [])
+                if isinstance(p_slots, list) and any(
+                    isinstance(sl, dict) and str(sl.get("slot_id") or "").strip().upper() == sid
+                    for sl in p_slots
+                ):
+                    conn.execute(
+                        "UPDATE opname_pending SET status = 'VOID' WHERE pending_id = ?",
+                        (p_id,),
+                    )
+            conn.commit()
+        finally:
+            conn.close()
+
+        return {
+            "status": "deleted",
+            "record_type": "SLOT",
+            "slot_id": sid,
+            "deleted_excel_rows": deleted_excel,
+        }
+
+    @router.post("/api/opname/tagihan/archive/{archive_id}/delete")
+    def api_delete_tagihan_archive(archive_id: int, token: str = Query("")):
+        if not verify_opname_token("DASHBOARD", token):
+            raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
+        conn = sqlite3.connect(_db_url())
+        try:
+            row = conn.execute(
+                """
+                SELECT file_path, source_type
+                FROM opname_archives
+                WHERE archive_id = ? AND source_type IN ('TAGIHAN_OUTPUT', 'TAGIHAN_TEMPLATE')
+                """,
+                (archive_id,),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Arsip Tagihan tidak ditemukan.")
+            conn.execute("DELETE FROM opname_archives WHERE archive_id = ?", (archive_id,))
+            conn.commit()
+        finally:
+            conn.close()
+        return {"status": "deleted", "archive_id": archive_id, "filename": row[0] or ""}
+
     return router

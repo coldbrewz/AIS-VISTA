@@ -1938,6 +1938,186 @@ class OpnameWorkflowTests(unittest.TestCase):
         self.assertEqual(active_vols, [("KM 41+800", 0.03), ("KM 45+200", 0.25)])
         self.assertEqual(deferred_cnt, 0)
 
+    @patch("main.upload_file_to_onedrive", return_value=("OD_ITM_STA", "https://1drv.ms/u/ARC_STA"))
+    @patch("main.replace_opname_slot_rows", side_effect=lambda *a, **kw: (0, len(a[3])))
+    @patch("main.ensure_monthly_opname_workbook", return_value=("DRV1", "ITM_AGT", "https://1drv.ms/x/AGT"))
+    @patch("main.extract_opname_form_ocr")
+    @patch("main.send_whatsapp_document")
+    @patch("main.send_whatsapp_message")
+    def test_sta_sorted_scan_matches_correct_sta_on_duplicate_same_day_rows_and_commits_by_date(
+        self,
+        mock_send,
+        mock_send_doc,
+        mock_ocr,
+        mock_ensure,
+        mock_replace,
+        mock_upload_arc,
+    ):
+        # 1. Upload date-sorted Excel baseline with two identical same-day Salob rows (0.006 m3) at different STAs
+        xlsx_bytes = _make_sample_pv_xlsx(
+            {
+                "AGT": [
+                    {
+                        "tanggal": datetime.date(2026, 7, 27),
+                        "minggu": "M1",
+                        "lokasi": "KM 26+350",
+                        "jalur": "B",
+                        "lajur": "L1",
+                        "item": "Salob",
+                        "p": 0.7,
+                        "l": 0.3,
+                        "t": 0.03,
+                        "vol_vendor": 0.006,
+                    },
+                    {
+                        "tanggal": datetime.date(2026, 7, 27),
+                        "minggu": "M1",
+                        "lokasi": "KM 54+170",
+                        "jalur": "B",
+                        "lajur": "L1",
+                        "item": "Salob",
+                        "p": 0.7,
+                        "l": 0.3,
+                        "t": 0.03,
+                        "vol_vendor": 0.006,
+                    },
+                    {
+                        "tanggal": datetime.date(2026, 7, 28),
+                        "minggu": "M1",
+                        "lokasi": "KM 57+680",
+                        "jalur": "B",
+                        "lajur": "L1",
+                        "item": "Salob",
+                        "p": 1.2,
+                        "l": 0.5,
+                        "t": 0.03,
+                        "vol_vendor": 0.018,
+                    },
+                ]
+            },
+            preset_wil="W1",
+            preset_vend="MIJ",
+        )
+        with patch("main._extract_image_bytes_from_message", return_value=xlsx_bytes):
+            main.process_message(
+                {
+                    "id": {"_serialized": "false_628111@c.us_XLS_STA"},
+                    "from": "628111@c.us",
+                    "hasMedia": True,
+                    "body": "Opname",
+                    "media": {"filename": "PV_W1_MIJ_2026.xlsx", "mimetype": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+                    "_session": "default",
+                }
+            )
+
+        # 2. Scan STA-sorted printout (W1 Jalur B big->small: 57+680 (Jul 28) -> 54+170 (Jul 27, REVISED!) -> 26+350 (Jul 27))
+        mock_ocr.return_value = (
+            {
+                "aset": "PV",
+                "vendor": "MIJ",
+                "wilayah": "W1",
+                "minggu": "M1",
+                "rows": [
+                    {
+                        "row_no": "1",
+                        "tanggal": "2026-07-28",
+                        "wilayah": "W1",
+                        "vendor": "MIJ",
+                        "lokasi": "KM 57+680",
+                        "jalur": "B",
+                        "lajur": "L1",
+                        "raw_item": "Salob",
+                        "p": 1.2,
+                        "l": 0.5,
+                        "t": 0.03,
+                        "vol_vendor": 0.018,
+                        "vol_opname": None,
+                        "hasil_baik": True,
+                        "keterangan": "",
+                    },
+                    {
+                        "row_no": "2",
+                        "tanggal": "2026-07-27",
+                        "wilayah": "W1",
+                        "vendor": "MIJ",
+                        "lokasi": "KM 54+170",
+                        "jalur": "B",
+                        "lajur": "L1",
+                        "raw_item": "Salob",
+                        "p": 1.0,
+                        "l": 0.3,
+                        "t": 0.03,
+                        "vol_vendor": 0.006,
+                        "vol_opname": 0.009,
+                        "hasil_baik": True,
+                        "keterangan": "",
+                        "handwritten_edited": True,
+                    },
+                    {
+                        "row_no": "3",
+                        "tanggal": "2026-07-27",
+                        "wilayah": "W1",
+                        "vendor": "MIJ",
+                        "lokasi": "KM 26+350",
+                        "jalur": "B",
+                        "lajur": "L1",
+                        "raw_item": "Salob",
+                        "p": 0.7,
+                        "l": 0.3,
+                        "t": 0.03,
+                        "vol_vendor": 0.006,
+                        "vol_opname": None,
+                        "hasil_baik": True,
+                        "keterangan": "",
+                    },
+                ],
+            },
+            "",
+        )
+        pdf_bytes = _make_sample_pdf_bytes()
+        with patch("main._extract_image_bytes_from_message", return_value=pdf_bytes):
+            main.process_message(
+                {
+                    "id": {"_serialized": "false_628111@c.us_SCAN_STA"},
+                    "from": "628111@c.us",
+                    "hasMedia": True,
+                    "body": "Scan Opname PV MIJ W1 M1",
+                    "media": {"filename": "opname_sta_sorted.pdf", "mimetype": "application/pdf"},
+                    "_session": "default",
+                }
+            )
+
+        conn = sqlite3.connect(self.db_path)
+        pending_id = conn.execute("SELECT pending_id FROM opname_pending ORDER BY created_at DESC LIMIT 1").fetchone()[0]
+        conn.close()
+
+        mock_replace.reset_mock()
+        main.process_message(
+            {
+                "id": {"_serialized": "false_628111@c.us_SIMP_STA"},
+                "from": "628111@c.us",
+                "hasMedia": False,
+                "body": f"/simpan {pending_id}",
+                "_session": "default",
+            }
+        )
+
+        # Verify KM 54+170 got the 0.009 revision (NOT swapped to KM 26+350) AND Excel rows committed in date order
+        committed_excel_rows = mock_replace.call_args[0][3]
+        committed_dates = [r[2] for r in committed_excel_rows]
+        self.assertEqual(committed_dates, ["2026-07-27", "2026-07-27", "2026-07-28"])
+
+        conn = sqlite3.connect(self.db_path)
+        loc_vols = dict(
+            conn.execute(
+                "SELECT lokasi, volume FROM opname_entries WHERE status = 'ACTIVE'"
+            ).fetchall()
+        )
+        conn.close()
+        self.assertAlmostEqual(loc_vols["KM 54+170"], 0.009, places=4)
+        self.assertAlmostEqual(loc_vols["KM 26+350"], 0.006, places=4)
+        self.assertAlmostEqual(loc_vols["KM 57+680"], 0.018, places=4)
+
 
 if __name__ == "__main__":
     unittest.main()

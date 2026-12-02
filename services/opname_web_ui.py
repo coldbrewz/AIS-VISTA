@@ -2377,6 +2377,8 @@ main.list-main {{
                 <button type="button" class="btn" id="listRetryBtn">Coba Lagi</button>
             </div>
 
+            <div id="listFeedback" class="banner hidden" role="status" aria-live="polite"></div>
+
             <div id="listContent" class="hidden">
                 <h2 class="section-title">Menunggu Review (Scan / Konfirmasi)</h2>
                 <div id="pendingContainer" class="slot-cards"></div>
@@ -2594,6 +2596,7 @@ main.list-main {{
         const listError = document.getElementById("listError");
         const listErrorMsg = document.getElementById("listErrorMsg");
         const listRetryBtn = document.getElementById("listRetryBtn");
+        const listFeedback = document.getElementById("listFeedback");
         const listContent = document.getElementById("listContent");
         const pendingContainer = document.getElementById("pendingContainer");
         const slotsMobileContainer = document.getElementById("slotsMobileContainer");
@@ -2699,6 +2702,7 @@ main.list-main {{
                                 '<div class="slot-meta">' + esc(p.aset + " | " + (p.wilayah || "-") + " | " + (p.vendor || "-") + " | " + (p.minggu || "-") + " | " + p.row_count + " baris | " + p.created_at) + '</div>' +
                                 '<div class="slot-actions">' +
                                     '<a class="btn btn-primary" href="' + esc(p.review_url) + '">Review &amp; Edit</a>' +
+                                    '<button type="button" class="btn btn-danger" data-del-pending="' + esc(p.pending_id) + '">Hapus</button>' +
                                 '</div>' +
                             '</div>';
                         }}).join("");
@@ -2728,6 +2732,7 @@ main.list-main {{
                                 '<div class="slot-actions">' +
                                     '<a class="btn" href="' + esc(s.review_url) + '">Edit Slot</a>' +
                                     xlsBtn +
+                                    '<button type="button" class="btn btn-danger" data-del-slot="' + esc(s.slot_id) + '">Hapus</button>' +
                                 '</div>' +
                             '</div>';
                         }}).join("");
@@ -2744,7 +2749,7 @@ main.list-main {{
                                 '<td>' + esc(s.minggu) + '</td>' +
                                 '<td class="mono">' + esc(s.row_count) + '</td>' +
                                 '<td class="mono">' + esc(s.updated_at || "-") + '</td>' +
-                                '<td><div style="display: flex; gap: 8px;"><a class="btn btn-sm" href="' + esc(s.review_url) + '">Edit</a>' + xlsLink + '</div></td>' +
+                                '<td><div style="display: flex; gap: 8px;"><a class="btn btn-sm" href="' + esc(s.review_url) + '">Edit</a>' + xlsLink + '<button type="button" class="btn btn-sm btn-danger" data-del-slot="' + esc(s.slot_id) + '">Hapus</button></div></td>' +
                             '</tr>';
                         }}).join("");
                     }}
@@ -2763,6 +2768,66 @@ main.list-main {{
         asetSelect.addEventListener("change", function() {{ loadList(cycleSelect.value); }});
         refreshBtn.addEventListener("click", function() {{ loadList(cycleSelect.value); }});
         listRetryBtn.addEventListener("click", function() {{ loadList(cycleSelect.value); }});
+
+        function showListBanner(type, text) {{
+            listFeedback.className = "banner " + (type === "success" ? "banner-success" : (type === "warn" ? "banner-warn" : "banner-error"));
+            listFeedback.setAttribute("role", type === "error" ? "alert" : "status");
+            listFeedback.innerHTML = '<div class="banner-title">' + esc(text) + '</div>';
+            listFeedback.classList.remove("hidden");
+        }}
+
+        panelSlots.addEventListener("click", function(ev) {{
+            const pBtn = ev.target.closest("[data-del-pending]");
+            if (pBtn) {{
+                const pid = pBtn.getAttribute("data-del-pending");
+                if (!pid) return;
+                if (!window.confirm("Hapus draft menunggu review '" + pid + "'? Tindakan ini tidak dapat dibatalkan.")) return;
+                pBtn.disabled = true;
+                pBtn.textContent = "Menghapus...";
+                fetch("/api/opname/pending/" + encodeURIComponent(pid) + "/delete?token=" + encodeURIComponent(TOKEN), {{ method: "POST" }})
+                    .then(function(resp) {{
+                        return resp.json().then(function(b) {{
+                            if (!resp.ok) throw new Error((b && b.detail) || ("Status " + resp.status));
+                            return b;
+                        }});
+                    }})
+                    .then(function() {{
+                        showListBanner("success", "Draft " + pid + " berhasil dihapus.");
+                        loadList(cycleSelect.value);
+                    }})
+                    .catch(function(err) {{
+                        pBtn.disabled = false;
+                        pBtn.textContent = "Hapus";
+                        showListBanner("error", "Gagal menghapus draft " + pid + ": " + err.message);
+                    }});
+                return;
+            }}
+
+            const sBtn = ev.target.closest("[data-del-slot]");
+            if (sBtn) {{
+                const sid = sBtn.getAttribute("data-del-slot");
+                if (!sid) return;
+                if (!window.confirm("Hapus slot '" + sid + "'? Data di dashboard dan baris terkait di Excel DATA_UNTUK_VOL akan dihapus.")) return;
+                sBtn.disabled = true;
+                sBtn.textContent = "Menghapus...";
+                fetch("/api/opname/slots/" + encodeURIComponent(sid) + "/delete?token=" + encodeURIComponent(TOKEN), {{ method: "POST" }})
+                    .then(function(resp) {{
+                        return resp.json().then(function(b) {{
+                            if (!resp.ok) throw new Error((b && b.detail) || ("Status " + resp.status));
+                            return b;
+                        }});
+                    }})
+                    .then(function(res) {{
+                        showListBanner("success", "Slot " + sid + " berhasil dihapus (" + (res.deleted_excel_rows || 0) + " baris dihapus dari Excel).");
+                        loadList(cycleSelect.value);
+                    }})
+                    .catch(function(err) {{
+                        sBtn.disabled = false;
+                        sBtn.textContent = "Hapus";
+                        showListBanner("error", "Gagal menghapus slot " + sid + ": " + err.message);
+                    }});
+            }}
+        }});
 
         function showRosterBanner(type, text) {{
             rosterFeedback.className = "banner " + (type === "success" ? "banner-success" : (type === "warn" ? "banner-warn" : "banner-error"));
@@ -2976,6 +3041,7 @@ main.list-main {{
                     '<div class="slot-actions">' +
                         '<a class="btn btn-sm" href="' + esc(h.download_url) + '">Unduh Excel</a>' +
                         odBtn +
+                        '<button type="button" class="btn btn-sm btn-danger" data-del-archive="' + esc(h.archive_id) + '" data-del-fname="' + esc(h.filename) + '">Hapus</button>' +
                     '</div>' +
                 '</div>';
             }}).join("");
@@ -2989,10 +3055,37 @@ main.list-main {{
                     '<td>' + esc(h.filename) + '</td>' +
                     '<td class="mono">' + esc(h.sheet_count > 0 ? String(h.sheet_count) : "Baseline") + '</td>' +
                     '<td class="mono">' + esc(h.created_at || "-") + '</td>' +
-                    '<td><div style="display: flex; gap: 8px;"><a class="btn btn-sm" href="' + esc(h.download_url) + '">Unduh</a>' + odBtn + '</div></td>' +
+                    '<td><div style="display: flex; gap: 8px;"><a class="btn btn-sm" href="' + esc(h.download_url) + '">Unduh</a>' + odBtn + '<button type="button" class="btn btn-sm btn-danger" data-del-archive="' + esc(h.archive_id) + '" data-del-fname="' + esc(h.filename) + '">Hapus</button></div></td>' +
                 '</tr>';
             }}).join("");
         }}
+
+        panelTagihan.addEventListener("click", function(ev) {{
+            const aBtn = ev.target.closest("[data-del-archive]");
+            if (!aBtn) return;
+            const aid = aBtn.getAttribute("data-del-archive");
+            const fname = aBtn.getAttribute("data-del-fname") || ("#" + aid);
+            if (!aid) return;
+            if (!window.confirm("Hapus arsip Tagihan '" + fname + "' dari daftar dashboard?")) return;
+            aBtn.disabled = true;
+            aBtn.textContent = "Menghapus...";
+            fetch("/api/opname/tagihan/archive/" + encodeURIComponent(aid) + "/delete?token=" + encodeURIComponent(TOKEN), {{ method: "POST" }})
+                .then(function(resp) {{
+                    return resp.json().then(function(b) {{
+                        if (!resp.ok) throw new Error((b && b.detail) || ("Status " + resp.status));
+                        return b;
+                    }});
+                }})
+                .then(function() {{
+                    showTagihanBanner("success", "Arsip Tagihan '" + fname + "' berhasil dihapus dari daftar.");
+                    loadTagihanStatus(tgCycleInput.value || cycleSelect.value || "");
+                }})
+                .catch(function(err) {{
+                    aBtn.disabled = false;
+                    aBtn.textContent = "Hapus";
+                    showTagihanBanner("error", "Gagal menghapus arsip Tagihan: " + err.message);
+                }});
+        }});
 
         function loadTagihanStatus(rawCycle) {{
             tagihanLoading.classList.remove("hidden");
@@ -4150,7 +4243,7 @@ main.guide-main {{
             <h2>1. Alur Opname &amp; Tagihan di WhatsApp</h2>
             <ul>
                 <li><strong>Scan Form Opname:</strong> kirim foto atau PDF form bertanda tangan dengan caption <code>Scan Opname PV OP1</code> (ganti kode aset/opname ke-). Bot membalas link review HP/PC, ringkasan OCR, dan file Excel siap edit.</li>
-                <li><strong>Update SLA via Foto:</strong> kirim foto dokumentasi dengan caption <code>Kode</code>, <code>Tanggal</code>, <code>Metode</code>, <code>Panjang</code>, <code>Lebar</code>, dan <code>Tebal</code>. Khusus pekerjaan <strong>PV</strong>, tambahkan <code>Team: Nama Tim</code> (atau <code>Tim:</code>) apa adanya — nama vendor/tim tidak divalidasi terhadap daftar vendor — agar kolom <em>Team</em> (AD) terisi otomatis; untuk aset lain kolom ini dibiarkan kosong.</li>
+                <li><strong>Update SLA via Foto:</strong> kirim foto dokumentasi dengan caption <code>Kode</code>, <code>Tanggal</code>, <code>Metode</code>, <code>Panjang</code>, <code>Lebar</code>, dan <code>Tebal</code>. Khusus pekerjaan <strong>PV</strong>, tambahkan <code>Team: Nama Tim</code> (atau <code>Tim:</code>) apa adanya (nama vendor/tim tidak divalidasi terhadap daftar vendor) agar kolom <em>Team</em> (AD) terisi otomatis; untuk aset lain kolom ini dibiarkan kosong.</li>
                 <li><strong>Review &amp; Edit via Web:</strong> buka link review dari WhatsApp atau masuk ke <a href="{safe_editor}">Editor Opname</a> untuk mengoreksi baris pekerjaan lalu klik <code>Simpan ke DATA UNTUK VOL</code>.</li>
                 <li><strong>Kirim File Excel Opname:</strong> sertakan kata <code>Opname</code> pada caption saat mengirim file <code>.xlsx</code> agar diproses bot (Excel tanpa kata <code>Opname</code> dilewati).</li>
                 <li><strong>Perintah Opname &amp; Tagihan:</strong> <code>/simpan SCAN-...</code>, <code>/status opname [YYYY-MM]</code>, <code>/arsip &lt;SLOT_ID&gt;</code>, <code>/undo &lt;SLOT_ID&gt;</code>, <code>/tagihan base YYYY-MM</code>, dan <code>/tagihan [YYYY-MM]</code>.</li>

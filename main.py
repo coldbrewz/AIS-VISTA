@@ -872,6 +872,8 @@ def _commit_opname_slots(
         table_name = sl["table_name"]
 
         target_di, drive_id, item_id = _resolve_cycle_target_di(cycle_m, cycle_y)
+        # Keep DATA_UNTUK_VOL rows chronologically ordered by date even when scanned from an STA-sorted sheet
+        entries = sorted(entries, key=lambda e: str(e.get("tanggal") or ""))
         excel_rows = []
         for ent in entries:
             has_dims = any(ent.get(k) is not None for k in ("p", "l", "t", "jml"))
@@ -1929,6 +1931,25 @@ def _load_baseline_slot_entries(
     return first_sid, merged_entries
 
 
+def _norm_loc_match_key(raw: str) -> str:
+    txt = str(raw or "").strip()
+    if not txt or txt == "-":
+        return ""
+    m_km = re.search(r"(\d{1,3})\s*\+\s*(\d{2,3})", txt)
+    if m_km:
+        return f"KM:{int(m_km.group(1)) * 1000 + int(m_km.group(2)):05d}"
+    digits_only = re.sub(r"\s+", "", txt)
+    if digits_only.isdigit() and 4 <= len(digits_only) <= 6:
+        return f"KM:{int(digits_only):05d}"
+    collapsed = re.sub(r"[^a-z0-9]+", "", txt.lower())
+    return f"TXT:{collapsed}" if collapsed else ""
+
+
+def _norm_jalur_key(raw: str) -> str:
+    m = re.search(r"(?<![A-Z0-9])([AB])(?![A-Z0-9])", str(raw or "").upper())
+    return m.group(1) if m else ""
+
+
 def _match_ocr_row_to_baseline(
     item_key: str,
     t_str: str,
@@ -1940,71 +1961,105 @@ def _match_ocr_row_to_baseline(
     j_val: float | None,
     baseline: list[dict],
     used_idxs: set[int],
+    lokasi: str = "",
+    jalur: str = "",
 ) -> tuple[int, dict] | None:
     def _b_vol(b: dict) -> float | None:
         v = to_float_num(b.get("vol_vendor"))
         return v if v is not None else to_float_num(b.get("volume"))
 
     candidates = [(i, b) for i, b in enumerate(baseline) if i not in used_idxs]
+    loc_key = _norm_loc_match_key(lokasi)
+    jal_key = _norm_jalur_key(jalur)
+
+    def _ordered_pools() -> list[list[tuple[int, dict]]]:
+        if not loc_key:
+            return [candidates]
+        loc_matches = [
+            (i, b) for i, b in candidates if _norm_loc_match_key(str(b.get("lokasi") or "")) == loc_key
+        ]
+        pools: list[list[tuple[int, dict]]] = []
+        if jal_key and loc_matches:
+            jal_matches = [
+                (i, b)
+                for i, b in loc_matches
+                if _norm_jalur_key(str(b.get("jalur_lajur") or b.get("jalur") or "")) == jal_key
+            ]
+            if jal_matches:
+                pools.append(jal_matches)
+        if loc_matches:
+            pools.append(loc_matches)
+        pools.append(candidates)
+        return pools
+
+    pools = _ordered_pools()
+
     if vol_vnd is not None:
-        for i, b in candidates:
-            if b.get("tanggal") == t_str and b.get("item_key") == item_key:
-                bv = _b_vol(b)
-                if bv is not None and abs(bv - vol_vnd) <= 0.015:
-                    return i, b
+        for pool in pools:
+            for i, b in pool:
+                if b.get("tanggal") == t_str and b.get("item_key") == item_key:
+                    bv = _b_vol(b)
+                    if bv is not None and abs(bv - vol_vnd) <= 0.015:
+                        return i, b
     k_up = (kode_tem or "").strip().upper()
     if k_up and k_up != "-":
-        for i, b in candidates:
-            b_kt = str(b.get("tanggal_temuan") or b.get("kode_temuan") or "").strip().upper()
-            if b.get("item_key") == item_key and b_kt == k_up:
-                return i, b
+        for pool in pools:
+            for i, b in pool:
+                b_kt = str(b.get("tanggal_temuan") or b.get("kode_temuan") or "").strip().upper()
+                if b.get("item_key") == item_key and b_kt == k_up:
+                    return i, b
     ocr_dims = (p_val, l_val, t_val, j_val)
-    for i, b in candidates:
-        if b.get("tanggal") == t_str and b.get("item_key") == item_key:
-            b_dims = (
-                to_float_num(b.get("p")),
-                to_float_num(b.get("l")),
-                to_float_num(b.get("t")),
-                to_float_num(b.get("jml")),
-            )
-            hits = sum(
-                1
-                for ov, bv in zip(ocr_dims, b_dims)
-                if ov is not None and bv is not None and abs(ov - bv) <= 0.01
-            )
-            if hits >= 2:
+    for pool in pools:
+        for i, b in pool:
+            if b.get("tanggal") == t_str and b.get("item_key") == item_key:
+                b_dims = (
+                    to_float_num(b.get("p")),
+                    to_float_num(b.get("l")),
+                    to_float_num(b.get("t")),
+                    to_float_num(b.get("jml")),
+                )
+                hits = sum(
+                    1
+                    for ov, bv in zip(ocr_dims, b_dims)
+                    if ov is not None and bv is not None and abs(ov - bv) <= 0.01
+                )
+                if hits >= 2:
+                    return i, b
+    for pool in pools:
+        for i, b in pool:
+            if b.get("tanggal") == t_str and b.get("item_key") == item_key:
                 return i, b
-    for i, b in candidates:
-        if b.get("tanggal") == t_str and b.get("item_key") == item_key:
-            return i, b
 
     # Pass 5: item-change fallback (Permanen -> Salob, etc.) using Tanggal/Kode Temuan, Vol. Vendor, or >=2 dims
     if k_up and k_up != "-":
-        for i, b in candidates:
-            b_kt = str(b.get("tanggal_temuan") or b.get("kode_temuan") or "").strip().upper()
-            if b_kt == k_up:
-                return i, b
-    if vol_vnd is not None:
-        for i, b in candidates:
-            if b.get("tanggal") == t_str:
-                bv = _b_vol(b)
-                if bv is not None and abs(bv - vol_vnd) <= 0.015:
+        for pool in pools:
+            for i, b in pool:
+                b_kt = str(b.get("tanggal_temuan") or b.get("kode_temuan") or "").strip().upper()
+                if b_kt == k_up:
                     return i, b
-    for i, b in candidates:
-        if b.get("tanggal") == t_str:
-            b_dims = (
-                to_float_num(b.get("p")),
-                to_float_num(b.get("l")),
-                to_float_num(b.get("t")),
-                to_float_num(b.get("jml")),
-            )
-            hits = sum(
-                1
-                for ov, bv in zip(ocr_dims, b_dims)
-                if ov is not None and bv is not None and abs(ov - bv) <= 0.01
-            )
-            if hits >= 2:
-                return i, b
+    if vol_vnd is not None:
+        for pool in pools:
+            for i, b in pool:
+                if b.get("tanggal") == t_str:
+                    bv = _b_vol(b)
+                    if bv is not None and abs(bv - vol_vnd) <= 0.015:
+                        return i, b
+    for pool in pools:
+        for i, b in pool:
+            if b.get("tanggal") == t_str:
+                b_dims = (
+                    to_float_num(b.get("p")),
+                    to_float_num(b.get("l")),
+                    to_float_num(b.get("t")),
+                    to_float_num(b.get("jml")),
+                )
+                hits = sum(
+                    1
+                    for ov, bv in zip(ocr_dims, b_dims)
+                    if ov is not None and bv is not None and abs(ov - bv) <= 0.01
+                )
+                if hits >= 2:
+                    return i, b
     return None
 
 
@@ -2200,6 +2255,8 @@ def process_opname_scan_message(
                 j_val,
                 baseline_entries,
                 used_base_idxs,
+                lokasi=loc,
+                jalur=jalur,
             )
             if (baseline_entries and row_action != "ADDED")
             else None

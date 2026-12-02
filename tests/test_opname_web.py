@@ -915,3 +915,88 @@ class OpnameWebTests(unittest.TestCase):
             self.assertEqual(ok_resp.text, "line2\n")
         finally:
             os.chdir(orig_cwd)
+
+    @patch("main.delete_opname_rows_by_id", return_value=2)
+    def test_web_dashboard_delete_pending_slot_and_tagihan_archive(self, mock_del_rows):
+        dash_tok = make_opname_token("DASHBOARD")
+        slot_id = "XLS-2611-PV-W1-MIJ-M1"
+        pend_id = "SCAN-261202-DEL1"
+        slot_tok = make_opname_token(slot_id)
+
+        conn = sqlite3.connect(self.db_path)
+        conn.execute(
+            """
+            INSERT INTO opname_pending (pending_id, kind, aset, payload_json, warnings_text, status, created_at)
+            VALUES (?, 'SCAN_OCR', 'PV', '[{"slot_id": "XLS-2611-PV-W1-MIJ-M2", "entries": []}]', '', 'PENDING', '2026-12-02 10:00:00')
+            """,
+            (pend_id,),
+        )
+        conn.execute(
+            """
+            INSERT INTO opname_slots (slot_id, cycle_key, aset, wilayah, vendor, minggu, payload_json, status, updated_at)
+            VALUES (?, '2026-11', 'PV', 'W1', 'MIJ', 'M1', '{"entries": [{"tanggal": "2026-11-10"}]}', 'ACTIVE', '2026-12-02 10:00:00')
+            """,
+            (slot_id,),
+        )
+        conn.execute(
+            """
+            INSERT INTO opname_entries (opname_id, aset, wilayah, tanggal, lokasi, vendor, item_key, volume, satuan, table_name, drive_id, item_id, status, created_at)
+            VALUES (?, 'PV', 'W1', '2026-11-10', 'KM 45+200', 'MIJ', 'PERMANEN', 0.2, 'm3', 'TBL_LOG_PV', 'DRV-1', 'ITM-1', 'ACTIVE', '2026-12-02 10:00:00')
+            """,
+            (slot_id,),
+        )
+        conn.execute(
+            """
+            INSERT INTO opname_deferred_disposal (source_slot_id, cycle_key, aset, wilayah, vendor, tanggal, lokasi, item_key, keyword, volume, satuan, keterangan, status, created_at)
+            VALUES (?, '2026-11', 'PV', 'W1', 'MIJ', '2026-11-10', 'KM 45+200', 'SALOB', 'Salob', 0.03, 'm3', 'disposal', 'PENDING', '2026-12-02 10:00:00')
+            """,
+            (slot_id,),
+        )
+        cur = conn.execute(
+            """
+            INSERT INTO opname_archives (slot_id, cycle_key, aset, wilayah, vendor, minggu, source_type, file_path, item_id, web_url, row_count, created_at)
+            VALUES ('TAGIHAN-2026-11', '2026-11', 'ALL', 'ALL', 'ALL', 'MC', 'TAGIHAN_OUTPUT', 'TAGIHAN_MC_TEST.xlsx', 'ITM-TG1', 'https://1drv.ms/x/tg', 9, '2026-12-02 10:00:00')
+            """
+        )
+        arc_id = cur.lastrowid
+        conn.commit()
+        conn.close()
+
+        # Non-dashboard tokens must be rejected (403)
+        self.assertEqual(self.client.post(f"/api/opname/pending/{pend_id}/delete?token={slot_tok}").status_code, 403)
+        self.assertEqual(self.client.post(f"/api/opname/slots/{slot_id}/delete?token={slot_tok}").status_code, 403)
+        self.assertEqual(self.client.post(f"/api/opname/tagihan/archive/{arc_id}/delete?token={slot_tok}").status_code, 403)
+
+        # Delete pending draft
+        r_pend = self.client.post(f"/api/opname/pending/{pend_id}/delete?token={dash_tok}")
+        self.assertEqual(r_pend.status_code, 200)
+        self.assertEqual(r_pend.json()["record_id"], pend_id)
+        self.assertEqual(self.client.post(f"/api/opname/pending/{pend_id}/delete?token={dash_tok}").status_code, 404)
+
+        # Delete active slot -> removes Excel rows + voids DB tables
+        r_slot = self.client.post(f"/api/opname/slots/{slot_id}/delete?token={dash_tok}")
+        self.assertEqual(r_slot.status_code, 200)
+        self.assertEqual(r_slot.json()["deleted_excel_rows"], 2)
+        mock_del_rows.assert_called_once()
+
+        # Delete Tagihan archive
+        r_arc = self.client.post(f"/api/opname/tagihan/archive/{arc_id}/delete?token={dash_tok}")
+        self.assertEqual(r_arc.status_code, 200)
+        self.assertEqual(r_arc.json()["archive_id"], arc_id)
+
+        # Dashboard HTML renders Hapus buttons and list endpoint now returns 0 pending / 0 slots
+        html_resp = self.client.get(f"/opname?token={dash_tok}")
+        self.assertEqual(html_resp.status_code, 200)
+        self.assertIn("data-del-slot", html_resp.text)
+        self.assertIn("data-del-pending", html_resp.text)
+        self.assertIn("data-del-archive", html_resp.text)
+
+        list_resp = self.client.get(f"/api/opname/slots?token={dash_tok}&cycle=2026-11")
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertEqual(list_resp.json()["pending"], [])
+        self.assertEqual(list_resp.json()["slots"], [])
+
+        conn = sqlite3.connect(self.db_path)
+        def_status = conn.execute("SELECT status FROM opname_deferred_disposal WHERE source_slot_id = ?", (slot_id,)).fetchone()[0]
+        conn.close()
+        self.assertEqual(def_status, "VOID")
