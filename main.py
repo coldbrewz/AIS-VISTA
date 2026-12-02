@@ -7,6 +7,7 @@ import subprocess
 import uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException, Query, Response, BackgroundTasks
+from fastapi.responses import RedirectResponse
 import requests
 import datetime
 import re
@@ -71,6 +72,9 @@ from services.opname_roster import (
 from services.opname_web import (
     build_review_url,
     create_opname_web_router,
+    has_dashboard_session,
+    is_web_authorized,
+    is_web_login_enabled,
     make_opname_token,
     verify_opname_token,
 )
@@ -3166,17 +3170,19 @@ def favicon_file():
     )
 
 @app.get("/", response_class=HTMLResponse)
-def read_root(request: Request):
+def read_root(request: Request, token: str = Query("")):
+    if is_web_login_enabled() and not is_web_authorized(request, "DASHBOARD", token):
+        return RedirectResponse(url="/login?next=/", status_code=302)
     host = request.headers.get("host", "")
+    has_sess = has_dashboard_session(request)
     dash_tok = make_opname_token("DASHBOARD")
+    logs_url = "/logs" if has_sess else f"/logs?token={dash_tok}"
     if "astrainfrasolutions.id" in host:
         waha_url = "https://waha.astrainfrasolutions.id"
-        logs_url = f"/logs?token={dash_tok}"
         guide_url = "/guide"
     else:
         ip_only = host.split(":")[0] if host else "129.225.9.167"
         waha_url = settings.WAHA_PUBLIC_URL or f"http://{ip_only}:3000"
-        logs_url = f"/logs?token={dash_tok}"
         guide_url = "/guide"
 
     opname_excel_link = settings.OPNAME_EXCEL_SHARE_LINK or "#"
@@ -3245,7 +3251,7 @@ def read_root(request: Request):
     except Exception:
         pass
 
-    opname_editor_url = f"/opname?token={make_opname_token('DASHBOARD')}"
+    opname_editor_url = "/opname" if has_sess else f"/opname?token={dash_tok}"
     html_content = render_console_page_html(
         waha_url=waha_url,
         logs_url=logs_url,
@@ -3266,19 +3272,21 @@ def read_root(request: Request):
 
 
 @app.get("/guide", response_class=HTMLResponse)
-def get_guide(request: Request):
+def get_guide(request: Request, token: str = Query("")):
+    if is_web_login_enabled() and not is_web_authorized(request, "DASHBOARD", token):
+        return RedirectResponse(url="/login?next=/guide", status_code=302)
     host = request.headers.get("host", "")
     if "astrainfrasolutions.id" in host:
         waha_dash_link = "https://waha.astrainfrasolutions.id"
     else:
         ip_only = host.split(":")[0] if host else "129.225.9.167"
         waha_dash_link = settings.WAHA_PUBLIC_URL or f"http://{ip_only}:3000"
-    opname_editor_url = f"/opname?token={make_opname_token('DASHBOARD')}"
+    opname_editor_url = "/opname" if has_dashboard_session(request) else f"/opname?token={make_opname_token('DASHBOARD')}"
     return HTMLResponse(content=render_guide_page_html(waha_dash_link, opname_editor_url))
 
 @app.get("/logs")
-def get_logs(token: str = Query(""), lines: int = Query(200, ge=1, le=2000)):
-    if not verify_opname_token("DASHBOARD", token):
+def get_logs(request: Request, token: str = Query(""), lines: int = Query(200, ge=1, le=2000)):
+    if not is_web_authorized(request, "DASHBOARD", token):
         raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
     try:
         with open("vista_bot.log", "r", encoding="utf-8") as f:

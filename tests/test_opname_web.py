@@ -83,10 +83,14 @@ class OpnameWebTests(unittest.TestCase):
         self.orig_opname_link = settings.OPNAME_EXCEL_SHARE_LINK
         self.orig_pub_url = settings.PUBLIC_BASE_URL
         self.orig_secret = settings.OPNAME_WEB_SECRET
+        self.orig_web_user = settings.OPNAME_WEB_USERNAME
+        self.orig_web_pass = settings.OPNAME_WEB_PASSWORD
         settings.DB_URL = self.db_path
         settings.OPNAME_EXCEL_SHARE_LINK = "https://1drv.ms/x/s!TEST_OPNAME_LINK"
         settings.PUBLIC_BASE_URL = "http://ais-vista.duckdns.org:5001"
         settings.OPNAME_WEB_SECRET = "unit-test-secret"
+        settings.OPNAME_WEB_USERNAME = "pic"
+        settings.OPNAME_WEB_PASSWORD = ""
         main.session_ready_at = 0
         main.init_db()
         self.client = TestClient(main.app)
@@ -96,6 +100,8 @@ class OpnameWebTests(unittest.TestCase):
         settings.OPNAME_EXCEL_SHARE_LINK = self.orig_opname_link
         settings.PUBLIC_BASE_URL = self.orig_pub_url
         settings.OPNAME_WEB_SECRET = self.orig_secret
+        settings.OPNAME_WEB_USERNAME = self.orig_web_user
+        settings.OPNAME_WEB_PASSWORD = self.orig_web_pass
         self.tmpdir.cleanup()
 
     def test_auth_guard_rejects_missing_or_invalid_tokens(self):
@@ -1000,3 +1006,73 @@ class OpnameWebTests(unittest.TestCase):
         def_status = conn.execute("SELECT status FROM opname_deferred_disposal WHERE source_slot_id = ?", (slot_id,)).fetchone()[0]
         conn.close()
         self.assertEqual(def_status, "VOID")
+
+    def test_single_account_web_login_cookie_session_and_logout(self):
+        settings.OPNAME_WEB_USERNAME = "picmms"
+        settings.OPNAME_WEB_PASSWORD = "rahasia-pic-2026"
+
+        # Unauthenticated pages redirect cleanly to /login; API returns 403
+        r_root = self.client.get("/", follow_redirects=False)
+        self.assertEqual(r_root.status_code, 302)
+        self.assertEqual(r_root.headers["location"], "/login?next=/")
+
+        r_opn = self.client.get("/opname", follow_redirects=False)
+        self.assertEqual(r_opn.status_code, 302)
+        self.assertEqual(r_opn.headers["location"], "/login?next=/opname")
+
+        r_guide = self.client.get("/guide", follow_redirects=False)
+        self.assertEqual(r_guide.status_code, 302)
+        self.assertEqual(r_guide.headers["location"], "/login?next=/guide")
+
+        self.assertEqual(self.client.get("/api/opname/slots").status_code, 403)
+
+        # WhatsApp per-record magic link still works directly without password
+        rec_id = "SCAN-261202-MAGIC"
+        rec_tok = make_opname_token(rec_id)
+        self.assertEqual(self.client.get(f"/review/{rec_id}?token={rec_tok}").status_code, 200)
+
+        # Wrong password rejected (401)
+        r_bad = self.client.post(
+            "/login",
+            data={"username": "picmms", "password": "wrong", "next": "/opname"},
+            follow_redirects=False,
+        )
+        self.assertEqual(r_bad.status_code, 401)
+        self.assertIn("Username atau password salah", r_bad.text)
+
+        # Valid login with open-redirect attempt sanitizes `next` back to /opname and sets HttpOnly cookie
+        r_ok = self.client.post(
+            "/login",
+            data={"username": "PICMMS", "password": "rahasia-pic-2026", "next": "//evil.example/phish"},
+            follow_redirects=False,
+        )
+        self.assertEqual(r_ok.status_code, 303)
+        self.assertEqual(r_ok.headers["location"], "/opname")
+        self.assertIn("vista_session=", r_ok.headers.get("set-cookie", ""))
+        self.assertIn("httponly", r_ok.headers.get("set-cookie", "").lower())
+
+        # With session cookie, dashboard, root, guide, and all APIs work without ?token=
+        dash_tok = make_opname_token("DASHBOARD")
+        r_root_in = self.client.get("/")
+        self.assertEqual(r_root_in.status_code, 200)
+        self.assertNotIn(dash_tok, r_root_in.text)
+
+        r_opn_in = self.client.get("/opname")
+        self.assertEqual(r_opn_in.status_code, 200)
+        self.assertIn("Keluar", r_opn_in.text)
+
+        self.assertEqual(self.client.get("/api/opname/slots").status_code, 200)
+        self.assertEqual(self.client.get("/api/opname/roster").status_code, 200)
+        self.assertEqual(self.client.get("/api/opname/tagihan/status").status_code, 200)
+
+        # Changing OPNAME_WEB_PASSWORD immediately invalidates existing cookie
+        settings.OPNAME_WEB_PASSWORD = "password-baru-2026"
+        self.assertEqual(self.client.get("/api/opname/slots").status_code, 403)
+        settings.OPNAME_WEB_PASSWORD = "rahasia-pic-2026"
+        self.assertEqual(self.client.get("/api/opname/slots").status_code, 200)
+
+        # Logout clears cookie and revokes access
+        r_out = self.client.post("/logout", follow_redirects=False)
+        self.assertEqual(r_out.status_code, 303)
+        self.assertEqual(r_out.headers["location"], "/login")
+        self.assertEqual(self.client.get("/api/opname/slots").status_code, 403)

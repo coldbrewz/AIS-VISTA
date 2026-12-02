@@ -343,6 +343,115 @@ input[type="number"] {
 """
 
 
+def render_login_page_html(
+    next_url: str = "/opname",
+    error_msg: str = "",
+    default_username: str = "pic",
+    login_configured: bool = True,
+) -> str:
+    safe_next = html.escape(next_url or "/opname", quote=True)
+    safe_user = html.escape(default_username or "", quote=True)
+    err_html = (
+        f'<div class="banner banner-error" role="alert"><div class="banner-title">{html.escape(error_msg)}</div></div>'
+        if error_msg
+        else ""
+    )
+    warn_html = (
+        '<div class="banner banner-warn" role="status"><div class="banner-title">OPNAME_WEB_PASSWORD belum diatur di file .env server.</div>'
+        '<p>Atur <code>OPNAME_WEB_USERNAME</code> dan <code>OPNAME_WEB_PASSWORD</code> di <code>.env</code> lalu restart container bot.</p></div>'
+        if not login_configured
+        else ""
+    )
+    return f"""<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="/logo.svg">
+    <title>Masuk - AIS-VISTA</title>
+    <style>
+{_BASE_CSS}
+body {{
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 16px;
+}}
+.login-card {{
+    width: 100%;
+    max-width: 420px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-divider);
+    border-top: 4px solid var(--accent);
+    border-radius: var(--radius-panel);
+    padding: 24px 22px;
+}}
+.login-head {{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}}
+.login-head img {{
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+}}
+.login-head h1 {{
+    margin: 0;
+    font-size: 1.2rem;
+    color: var(--text-primary);
+}}
+.login-head p {{
+    margin: 2px 0 0 0;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+}}
+.login-field {{
+    margin-bottom: 14px;
+}}
+.login-submit {{
+    width: 100%;
+    margin-top: 4px;
+}}
+.login-note {{
+    margin: 14px 0 0 0;
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+}}
+    </style>
+</head>
+<body>
+    <main class="login-card">
+        <div class="login-head">
+            <img src="/logo.svg" alt="AIS-VISTA">
+            <div>
+                <h1>Masuk Web AIS-VISTA</h1>
+                <p>Opname, Review &amp; Tagihan MC Site MMS</p>
+            </div>
+        </div>
+        {warn_html}
+        {err_html}
+        <form method="post" action="/login">
+            <input type="hidden" name="next" value="{safe_next}">
+            <div class="login-field">
+                <label class="field-label" for="usernameInput">Username</label>
+                <input id="usernameInput" class="input" name="username" type="text" value="{safe_user}" autocomplete="username" required autofocus>
+            </div>
+            <div class="login-field">
+                <label class="field-label" for="passwordInput">Password</label>
+                <input id="passwordInput" class="input" name="password" type="password" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="btn btn-primary login-submit">Masuk</button>
+        </form>
+        <p class="login-note">Tautan review per dokumen yang dikirim bot di WhatsApp tetap dapat dibuka langsung tanpa login ulang.</p>
+    </main>
+</body>
+</html>"""
+
+
 def render_forbidden_page_html(message: str) -> str:
     safe_msg = html.escape(message or "Link tidak valid atau sudah kedaluwarsa.")
     return f"""<!DOCTYPE html>
@@ -2082,8 +2191,9 @@ main.review-main {{
 </html>"""
 
 
-def render_opname_list_page_html(token: str) -> str:
+def render_opname_list_page_html(token: str, show_logout: bool = False) -> str:
     js_token = _js_safe(token)
+    logout_html = '<form method="post" action="/logout" style="margin:0;"><button type="submit" class="btn btn-sm">Keluar</button></form>' if show_logout else ""
     return f"""<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -2327,6 +2437,7 @@ main.list-main {{
                     <div class="topbar-sub">Buka ulang slot tersimpan atau periksa hasil scan sebelum masuk ke Excel</div>
                 </div>
             </div>
+            {logout_html}
         </div>
     </header>
 

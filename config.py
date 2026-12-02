@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     OPNAME_CYCLE_YEAR: int = 2026
     PUBLIC_BASE_URL: str = "http://ais-vista.duckdns.org:5001"
     OPNAME_WEB_SECRET: str = ""
+    OPNAME_WEB_USERNAME: str = "pic"
+    OPNAME_WEB_PASSWORD: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

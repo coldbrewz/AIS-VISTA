@@ -8,10 +8,12 @@ import json
 import math
 import re
 import sqlite3
+import time
 from typing import Any, Callable
+from urllib.parse import parse_qs, quote
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from config import settings
 from services.message_utils import normalize_opname_batch, parse_opname_date_str, resolve_billing_cycle
@@ -41,6 +43,7 @@ from services.opname_roster import (
 )
 from services.opname_web_ui import (
     render_forbidden_page_html,
+    render_login_page_html,
     render_opname_list_page_html,
     render_review_page_html,
 )
@@ -48,6 +51,8 @@ from services.opname_xlsx import _items_for_asset_boq, build_prefilled_standard_
 from services.tagihan_generator import parse_tagihan_cycle
 
 _XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+SESSION_COOKIE_NAME = "vista_session"
+_SESSION_TTL_SECONDS = 30 * 24 * 3600
 
 
 def _get_web_secret() -> str:
@@ -57,6 +62,54 @@ def _get_web_secret() -> str:
         or settings.MICROSOFT_CLIENT_SECRET
         or "ais-vista-local-dev-secret"
     )
+
+
+def is_web_login_enabled() -> bool:
+    return bool((settings.OPNAME_WEB_PASSWORD or "").strip())
+
+
+def _session_sig(exp_ts: int) -> str:
+    user = (settings.OPNAME_WEB_USERNAME or "pic").strip()
+    pw = (settings.OPNAME_WEB_PASSWORD or "").strip()
+    pw_fp = hashlib.sha256(pw.encode("utf-8")).hexdigest()[:16]
+    msg = f"v1:{exp_ts}:{user}:{pw_fp}".encode("utf-8")
+    return hmac.new(_get_web_secret().encode("utf-8"), msg, hashlib.sha256).hexdigest()[:32]
+
+
+def make_session_cookie_value(ttl_seconds: int = _SESSION_TTL_SECONDS) -> str:
+    exp_ts = int(time.time()) + max(60, int(ttl_seconds))
+    return f"v1.{exp_ts}.{_session_sig(exp_ts)}"
+
+
+def verify_session_cookie(cookie_val: str) -> bool:
+    if not is_web_login_enabled():
+        return False
+    raw = (cookie_val or "").strip()
+    parts = raw.split(".")
+    if len(parts) != 3 or parts[0] != "v1":
+        return False
+    try:
+        exp_ts = int(parts[1])
+    except ValueError:
+        return False
+    if exp_ts < int(time.time()):
+        return False
+    return hmac.compare_digest(parts[2], _session_sig(exp_ts))
+
+
+def has_dashboard_session(request: Request) -> bool:
+    return verify_session_cookie(request.cookies.get(SESSION_COOKIE_NAME, ""))
+
+
+def is_web_authorized(request: Request, scope: str, token: str = "") -> bool:
+    return verify_opname_token(scope, token) or has_dashboard_session(request)
+
+
+def _safe_next_url(raw: str, default: str = "/opname") -> str:
+    cand = (raw or "").strip()
+    if cand.startswith("/") and not cand.startswith("//"):
+        return cand
+    return default
 
 
 def make_opname_token(scope: str) -> str:
@@ -609,22 +662,112 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
     def _db_url() -> str:
         return str(deps["get_db_url"]())
 
+    @router.get("/login", response_class=HTMLResponse)
+    def login_page(request: Request, next: str = Query("/opname")):
+        target = _safe_next_url(next)
+        if has_dashboard_session(request):
+            return RedirectResponse(url=target, status_code=302)
+        return HTMLResponse(
+            content=render_login_page_html(
+                next_url=target,
+                default_username=(settings.OPNAME_WEB_USERNAME or "pic").strip(),
+                login_configured=is_web_login_enabled(),
+            )
+        )
+
+    @router.post("/login")
+    async def login_submit(request: Request):
+        raw_body = (await request.body()).decode("utf-8", errors="ignore")
+        ct = (request.headers.get("content-type") or "").lower()
+        username = ""
+        password = ""
+        next_raw = "/opname"
+        if "application/json" in ct:
+            data = _safe_json_loads(raw_body, {})
+            if isinstance(data, dict):
+                username = str(data.get("username") or "").strip()
+                password = str(data.get("password") or "")
+                next_raw = str(data.get("next") or "/opname")
+        else:
+            parsed = parse_qs(raw_body, keep_blank_values=True)
+            username = str((parsed.get("username") or [""])[0]).strip()
+            password = str((parsed.get("password") or [""])[0])
+            next_raw = str((parsed.get("next") or ["/opname"])[0])
+        target = _safe_next_url(next_raw)
+
+        if not is_web_login_enabled():
+            return HTMLResponse(
+                content=render_login_page_html(
+                    next_url=target,
+                    error_msg="Login belum aktif (OPNAME_WEB_PASSWORD kosong di .env).",
+                    default_username=username or (settings.OPNAME_WEB_USERNAME or "pic").strip(),
+                    login_configured=False,
+                ),
+                status_code=503,
+            )
+
+        expected_user = (settings.OPNAME_WEB_USERNAME or "pic").strip()
+        expected_pw = (settings.OPNAME_WEB_PASSWORD or "").strip()
+        ok_user = hmac.compare_digest(username.lower(), expected_user.lower())
+        ok_pw = hmac.compare_digest(password, expected_pw)
+        if not (ok_user and ok_pw):
+            return HTMLResponse(
+                content=render_login_page_html(
+                    next_url=target,
+                    error_msg="Username atau password salah.",
+                    default_username=username,
+                    login_configured=True,
+                ),
+                status_code=401,
+            )
+
+        is_https = (
+            request.url.scheme == "https"
+            or (request.headers.get("x-forwarded-proto") or "").lower() == "https"
+        )
+        resp = RedirectResponse(url=target, status_code=303)
+        resp.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=make_session_cookie_value(),
+            max_age=_SESSION_TTL_SECONDS,
+            httponly=True,
+            samesite="lax",
+            secure=is_https,
+            path="/",
+        )
+        return resp
+
+    @router.post("/logout")
+    @router.get("/logout")
+    def logout_submit():
+        resp = RedirectResponse(url="/login", status_code=303)
+        resp.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+        return resp
+
     @router.get("/opname", response_class=HTMLResponse)
-    def opname_list_page(token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+    def opname_list_page(request: Request, token: str = Query("")):
+        if not is_web_authorized(request, "DASHBOARD", token):
+            if is_web_login_enabled() and not token:
+                return RedirectResponse(url="/login?next=/opname", status_code=302)
             return HTMLResponse(
                 content=render_forbidden_page_html("Token dashboard tidak valid."),
                 status_code=403,
             )
-        return HTMLResponse(content=render_opname_list_page_html(token))
+        return HTMLResponse(
+            content=render_opname_list_page_html(
+                token,
+                show_logout=has_dashboard_session(request),
+            )
+        )
 
     @router.get("/api/opname/slots")
     def api_list_opname_slots(
+        request: Request,
         token: str = Query(""),
         cycle: str = Query(""),
         aset: str = Query(""),
     ):
-        if not verify_opname_token("DASHBOARD", token):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
 
         filter_aset = normalize_asset_code(aset) if aset.strip() else ""
@@ -788,21 +931,24 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
         }
 
     @router.get("/review/{record_id}", response_class=HTMLResponse)
-    def review_page(record_id: str, token: str = Query("")):
+    def review_page(record_id: str, request: Request, token: str = Query("")):
         rid = (record_id or "").strip().upper()
-        if not verify_opname_token(rid, token):
+        if not is_web_authorized(request, rid, token):
+            if is_web_login_enabled() and not token:
+                return RedirectResponse(url=f"/login?next={quote(f'/review/{rid}', safe='/')}", status_code=302)
             return HTMLResponse(
                 content=render_forbidden_page_html("Token review tidak valid."),
                 status_code=403,
             )
-        is_dashboard = hmac.compare_digest((token or "").strip(), make_opname_token("DASHBOARD"))
-        dash_url = f"/opname?token={make_opname_token('DASHBOARD')}" if is_dashboard else ""
+        has_sess = has_dashboard_session(request)
+        is_dash_tok = hmac.compare_digest((token or "").strip(), make_opname_token("DASHBOARD"))
+        dash_url = "/opname" if has_sess else (f"/opname?token={make_opname_token('DASHBOARD')}" if is_dash_tok else "")
         return HTMLResponse(content=render_review_page_html(rid, token, dash_url))
 
     @router.get("/api/opname/review/{record_id}")
-    def api_get_review(record_id: str, token: str = Query("")):
+    def api_get_review(record_id: str, request: Request, token: str = Query("")):
         rid = (record_id or "").strip().upper()
-        if not verify_opname_token(rid, token):
+        if not is_web_authorized(request, rid, token):
             raise HTTPException(status_code=403, detail="Token review tidak valid.")
 
         record = _load_record(_db_url(), rid)
@@ -845,12 +991,13 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
     @router.get("/api/opname/media/{record_id}")
     def api_get_review_media(
         record_id: str,
+        request: Request,
         token: str = Query(""),
         page: int = Query(0, ge=0),
         raw: int = Query(0),
     ):
         rid = (record_id or "").strip().upper()
-        if not verify_opname_token(rid, token):
+        if not is_web_authorized(request, rid, token):
             raise HTTPException(status_code=403, detail="Token media tidak valid.")
 
         record = _load_record(_db_url(), rid)
@@ -950,7 +1097,7 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
     @router.post("/api/opname/review/{record_id}/save")
     async def api_save_review(record_id: str, request: Request, token: str = Query("")):
         rid = (record_id or "").strip().upper()
-        if not verify_opname_token(rid, token):
+        if not is_web_authorized(request, rid, token):
             raise HTTPException(status_code=403, detail="Token review tidak valid.")
 
         db_path = _db_url()
@@ -966,7 +1113,9 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
                 detail="Data pending ini sudah dikonfirmasi atau dibatalkan.",
             )
 
-        is_dashboard = hmac.compare_digest((token or "").strip(), make_opname_token("DASHBOARD"))
+        is_dashboard = has_dashboard_session(request) or hmac.compare_digest(
+            (token or "").strip(), make_opname_token("DASHBOARD")
+        )
 
         try:
             body = await request.json()
@@ -1238,8 +1387,8 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
         return push_roster_to_onedrive(db_path, upload_fn)
 
     @router.get("/api/opname/roster")
-    def api_get_roster(token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+    def api_get_roster(request: Request, token: str = Query("")):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         data = export_roster_payload(_db_url())
         data["valid_assets"] = [{"code": a, "title": ASSET_TITLES.get(a, a)} for a in VALID_OPNAME_ASSETS]
@@ -1248,7 +1397,7 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
 
     @router.post("/api/opname/roster/slot")
     async def api_upsert_roster_slot(request: Request, token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         try:
             body = await request.json()
@@ -1281,7 +1430,7 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
 
     @router.post("/api/opname/roster/slot/toggle")
     async def api_toggle_roster_slot(request: Request, token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         try:
             body = await request.json()
@@ -1314,7 +1463,7 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
 
     @router.post("/api/opname/roster/vendor/toggle")
     async def api_toggle_vendor(request: Request, token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         try:
             body = await request.json()
@@ -1340,8 +1489,8 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
         }
 
     @router.get("/api/opname/roster/export")
-    def api_export_roster(token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+    def api_export_roster(request: Request, token: str = Query("")):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         payload = export_roster_payload(_db_url())
         raw = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
@@ -1356,7 +1505,7 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
 
     @router.post("/api/opname/roster/import")
     async def api_import_roster(request: Request, token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         try:
             body = await request.json()
@@ -1376,8 +1525,8 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
         }
 
     @router.post("/api/opname/roster/sync-onedrive")
-    def api_sync_roster_from_onedrive(token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+    def api_sync_roster_from_onedrive(request: Request, token: str = Query("")):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         dl_fn = deps.get("download_path_onedrive")
         if not dl_fn:
@@ -1394,14 +1543,14 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
         }
 
     @router.get("/api/opname/tagihan/status")
-    def api_tagihan_status(token: str = Query(""), cycle: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+    def api_tagihan_status(request: Request, token: str = Query(""), cycle: str = Query("")):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         return _get_tagihan_status(_db_url(), cycle)
 
     @router.post("/api/opname/tagihan/baseline")
     async def api_save_tagihan_baseline(request: Request, token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         save_fn = deps.get("save_tagihan_baseline")
         if not save_fn:
@@ -1439,7 +1588,7 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
 
     @router.post("/api/opname/tagihan/generate")
     async def api_generate_tagihan(request: Request, token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         gen_fn = deps.get("run_tagihan_generation")
         if not gen_fn:
@@ -1492,8 +1641,8 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
         }
 
     @router.get("/api/opname/tagihan/download/{archive_id}")
-    def api_download_tagihan(archive_id: int, token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+    def api_download_tagihan(archive_id: int, request: Request, token: str = Query("")):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         dl_fn = deps.get("download_onedrive")
         if not dl_fn:
@@ -1520,8 +1669,8 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
         )
 
     @router.post("/api/opname/pending/{pending_id}/delete")
-    def api_delete_pending(pending_id: str, token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+    def api_delete_pending(pending_id: str, request: Request, token: str = Query("")):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         pid = (pending_id or "").strip().upper()
         if not pid:
@@ -1541,8 +1690,8 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
         return {"status": "deleted", "record_type": "PENDING", "record_id": pid}
 
     @router.post("/api/opname/slots/{slot_id}/delete")
-    def api_delete_slot(slot_id: str, token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+    def api_delete_slot(slot_id: str, request: Request, token: str = Query("")):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         sid = (slot_id or "").strip().upper()
         if not sid:
@@ -1630,8 +1779,8 @@ def create_opname_web_router(deps: dict[str, Any]) -> APIRouter:
         }
 
     @router.post("/api/opname/tagihan/archive/{archive_id}/delete")
-    def api_delete_tagihan_archive(archive_id: int, token: str = Query("")):
-        if not verify_opname_token("DASHBOARD", token):
+    def api_delete_tagihan_archive(archive_id: int, request: Request, token: str = Query("")):
+        if not is_web_authorized(request, "DASHBOARD", token):
             raise HTTPException(status_code=403, detail="Token dashboard tidak valid.")
         conn = sqlite3.connect(_db_url())
         try:
