@@ -3267,6 +3267,7 @@ def read_root(request: Request, token: str = Query("")):
             "roster_total": roster_total,
             "sla_today_count": sla_today_count,
         },
+        show_logout=is_web_login_enabled() and has_sess,
     )
     return HTMLResponse(content=html_content)
 

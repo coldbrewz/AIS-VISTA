@@ -352,13 +352,15 @@ def render_login_page_html(
     safe_next = html.escape(next_url or "/opname", quote=True)
     safe_user = html.escape(default_username or "", quote=True)
     err_html = (
-        f'<div class="banner banner-error" role="alert"><div class="banner-title">{html.escape(error_msg)}</div></div>'
+        f'<div class="glass-alert glass-alert-error" role="alert">{html.escape(error_msg)}</div>'
         if error_msg
         else ""
     )
     warn_html = (
-        '<div class="banner banner-warn" role="status"><div class="banner-title">OPNAME_WEB_PASSWORD belum diatur di file .env server.</div>'
-        '<p>Atur <code>OPNAME_WEB_USERNAME</code> dan <code>OPNAME_WEB_PASSWORD</code> di <code>.env</code> lalu restart container bot.</p></div>'
+        '<div class="glass-alert glass-alert-warn" role="status">'
+        '<strong>OPNAME_WEB_PASSWORD belum diatur di .env server.</strong>'
+        '<span>Atur <code>OPNAME_WEB_USERNAME</code> dan <code>OPNAME_WEB_PASSWORD</code> lalu restart container bot.</span>'
+        '</div>'
         if not login_configured
         else ""
     )
@@ -368,86 +370,390 @@ def render_login_page_html(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="/logo.svg">
-    <title>Masuk - AIS-VISTA</title>
+    <title>Log in - AIS-VISTA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-{_BASE_CSS}
+:root {{
+    --bg-void: #08090B;
+    --card-obsidian: #111215;
+    --input-obsidian: #0E1013;
+    --text-primary: #F5F7FA;
+    --text-muted: #98A0AC;
+    --text-placeholder: #6E7684;
+    --cobalt: #3074FF;
+    --cobalt-soft: #517CCB;
+    --cobalt-glow: rgba(48, 116, 255, 0.24);
+}}
+
+* {{
+    box-sizing: border-box;
+}}
+
+html {{
+    font-size: 16px;
+    max-width: 100%;
+    overflow-x: clip;
+}}
+
 body {{
+    margin: 0;
     min-height: 100vh;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 20px 16px;
+    padding: 28px 18px;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: var(--text-primary);
+    background:
+        radial-gradient(ellipse 68% 52% at 50% 56%, rgba(28, 36, 52, 0.26) 0%, rgba(12, 14, 18, 0.10) 48%, rgba(8, 9, 11, 0) 78%),
+        var(--bg-void);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
 }}
-.login-card {{
+
+.sr-only {{
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}}
+
+:focus-visible {{
+    outline: 2px solid #74A8FF;
+    outline-offset: 2px;
+}}
+
+.login-shell {{
+    position: relative;
     width: 100%;
-    max-width: 420px;
-    background-color: var(--bg-surface);
-    border: 1px solid var(--border-divider);
-    border-top: 4px solid var(--accent);
-    border-radius: var(--radius-panel);
-    padding: 24px 22px;
+    max-width: 452px;
 }}
-.login-head {{
-    display: flex;
+
+.login-card {{
+    position: relative;
+    overflow: hidden;
+    border-radius: 28px;
+    padding: 46px 34px 36px 34px;
+    background:
+        radial-gradient(ellipse 52% 28% at 14% 4%, rgba(66, 72, 88, 0.52) 0%, rgba(17, 18, 21, 0) 74%),
+        radial-gradient(ellipse 52% 28% at 86% 4%, rgba(68, 74, 92, 0.50) 0%, rgba(17, 18, 21, 0) 74%),
+        radial-gradient(ellipse 46% 34% at 6% 54%, rgba(26, 52, 108, 0.62) 0%, rgba(17, 18, 21, 0) 72%),
+        radial-gradient(ellipse 30% 28% at 96% 52%, rgba(34, 76, 158, 0.34) 0%, rgba(17, 18, 21, 0) 68%),
+        linear-gradient(180deg, #17191E 0%, #111215 34%, #101114 100%);
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+        0 30px 80px rgba(0, 0, 0, 0.72),
+        0 0 0 1px rgba(0, 0, 0, 0.55);
+}}
+
+/* Refractive cobalt edge light along left and right glass rims */
+.login-card::before,
+.login-card::after {{
+    content: "";
+    position: absolute;
+    top: 30%;
+    height: 36%;
+    width: 1.5px;
+    pointer-events: none;
+    border-radius: 999px;
+}}
+
+.login-card::before {{
+    left: 0;
+    background: linear-gradient(180deg, rgba(48, 116, 255, 0) 0%, rgba(76, 134, 245, 0.85) 48%, rgba(48, 116, 255, 0.18) 82%, rgba(48, 116, 255, 0) 100%);
+    box-shadow: 0 0 14px rgba(48, 116, 255, 0.65);
+}}
+
+.login-card::after {{
+    right: 0;
+    background: linear-gradient(180deg, rgba(48, 116, 255, 0) 0%, rgba(62, 122, 240, 0.78) 50%, rgba(48, 116, 255, 0.14) 84%, rgba(48, 116, 255, 0) 100%);
+    box-shadow: 0 0 12px rgba(48, 116, 255, 0.55);
+}}
+
+.login-brand {{
+    display: inline-flex;
     align-items: center;
-    gap: 12px;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
     margin-bottom: 18px;
+    color: #9CA5B4;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
 }}
-.login-head img {{
-    width: 36px;
-    height: 36px;
-    flex-shrink: 0;
+
+.login-head {{
+    text-align: center;
+    margin-bottom: 30px;
 }}
+
 .login-head h1 {{
-    margin: 0;
-    font-size: 1.2rem;
+    margin: 0 0 10px 0;
+    font-size: clamp(1.95rem, 5vw, 2.25rem);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
     color: var(--text-primary);
 }}
+
 .login-head p {{
-    margin: 2px 0 0 0;
+    margin: 0 auto;
+    max-width: 320px;
     font-size: 0.875rem;
-    color: var(--text-secondary);
+    line-height: 1.5;
+    color: var(--text-muted);
 }}
-.login-field {{
-    margin-bottom: 14px;
-}}
-.login-submit {{
-    width: 100%;
-    margin-top: 4px;
-}}
-.login-note {{
-    margin: 14px 0 0 0;
-    font-size: 0.8125rem;
-    color: var(--text-secondary);
+
+.glass-alert {{
+    margin-bottom: 18px;
+    padding: 12px 16px;
+    border-radius: 16px;
+    font-size: 0.84rem;
     line-height: 1.45;
+}}
+
+.glass-alert-error {{
+    background: rgba(220, 38, 38, 0.13);
+    border: 1px solid rgba(248, 113, 113, 0.42);
+    color: #FCA5A5;
+    text-align: center;
+    font-weight: 500;
+}}
+
+.glass-alert-warn {{
+    background: rgba(217, 119, 6, 0.13);
+    border: 1px solid rgba(251, 191, 36, 0.40);
+    color: #FDE68A;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}}
+
+.glass-alert-warn code {{
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.78rem;
+    color: #FFFBEB;
+}}
+
+.login-form {{
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}}
+
+.pill-field {{
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 50px;
+    border-radius: 9999px;
+    background:
+        linear-gradient(180deg, rgba(22, 25, 31, 0.76) 0%, rgba(13, 15, 18, 0.94) 100%);
+    border: 1px solid rgba(81, 124, 203, 0.34);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        inset 0 0 18px rgba(10, 14, 24, 0.65);
+    transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}}
+
+.pill-field:hover {{
+    border-color: rgba(96, 146, 236, 0.56);
+}}
+
+.pill-field:focus-within {{
+    border-color: var(--cobalt);
+    box-shadow:
+        0 0 0 1.5px rgba(96, 165, 250, 0.72),
+        0 0 0 5px var(--cobalt-glow),
+        inset 0 1px 0 rgba(126, 174, 255, 0.24);
+}}
+
+.field-icon-left {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 100%;
+    padding-left: 6px;
+    color: #6B7280;
+    flex-shrink: 0;
+    pointer-events: none;
+}}
+
+.pill-input {{
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 400;
+    padding: 0 16px 0 0;
+    border-radius: 9999px;
+}}
+
+.pill-input::placeholder {{
+    color: var(--text-placeholder);
+}}
+
+.pill-input:focus-visible {{
+    outline: 2px solid transparent;
+}}
+
+.pill-input-pw {{
+    padding-right: 48px;
+}}
+
+.pw-toggle {{
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 38px;
+    height: 38px;
+    border-radius: 9999px;
+    border: 0;
+    background: transparent;
+    color: var(--cobalt);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+}}
+
+.pw-toggle:hover {{
+    background: rgba(48, 116, 255, 0.14);
+    color: #6CA0FF;
+}}
+
+.login-submit {{
+    margin-top: 18px;
+    width: 100%;
+    height: 50px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: linear-gradient(180deg, #272B33 0%, #1C1F25 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 8px 22px rgba(0, 0, 0, 0.42);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 100ms ease;
+}}
+
+.login-submit:hover {{
+    background: linear-gradient(180deg, #313744 0%, #222630 100%);
+    border-color: rgba(81, 124, 203, 0.55);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.20),
+        0 10px 26px rgba(10, 26, 62, 0.45);
+}}
+
+.login-submit:active {{
+    transform: translateY(1px);
+}}
+
+.login-divider {{
+    margin: 24px 0 16px 0;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0) 100%);
+}}
+
+.login-note {{
+    margin: 0;
+    text-align: center;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: #7D8694;
+}}
+
+@media (max-width: 480px) {{
+    .login-card {{
+        padding: 36px 22px 28px 22px;
+        border-radius: 24px;
+    }}
 }}
     </style>
 </head>
 <body>
-    <main class="login-card">
-        <div class="login-head">
-            <img src="/logo.svg" alt="AIS-VISTA">
-            <div>
-                <h1>Masuk Web AIS-VISTA</h1>
-                <p>Opname, Review &amp; Tagihan MC Site MMS</p>
+    <div class="login-shell">
+        <main class="login-card">
+            <div class="login-brand">
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" fill="none" stroke="#E5E9F0" stroke-width="2.4"/>
+                    <circle cx="14.5" cy="12" r="4" fill="#111215"/>
+                </svg>
+                <span>AIS-VISTA</span>
             </div>
-        </div>
-        {warn_html}
-        {err_html}
-        <form method="post" action="/login">
-            <input type="hidden" name="next" value="{safe_next}">
-            <div class="login-field">
-                <label class="field-label" for="usernameInput">Username</label>
-                <input id="usernameInput" class="input" name="username" type="text" value="{safe_user}" autocomplete="username" required autofocus>
+            <div class="login-head">
+                <h1>Log in</h1>
+                <p>Masuk ke konsol opname, review OCR, dan tagihan MC Site MMS.</p>
             </div>
-            <div class="login-field">
-                <label class="field-label" for="passwordInput">Password</label>
-                <input id="passwordInput" class="input" name="password" type="password" autocomplete="current-password" required>
-            </div>
-            <button type="submit" class="btn btn-primary login-submit">Masuk</button>
-        </form>
-        <p class="login-note">Tautan review per dokumen yang dikirim bot di WhatsApp tetap dapat dibuka langsung tanpa login ulang.</p>
-    </main>
+            {warn_html}
+            {err_html}
+            <form class="login-form" method="post" action="/login">
+                <input type="hidden" name="next" value="{safe_next}">
+                <div class="pill-field">
+                    <label class="sr-only" for="usernameInput">Username</label>
+                    <span class="field-icon-left" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="8" r="4"/>
+                            <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
+                        </svg>
+                    </span>
+                    <input id="usernameInput" class="pill-input" name="username" type="text" value="{safe_user}" placeholder="Enter your username" autocomplete="username" required autofocus>
+                </div>
+                <div class="pill-field">
+                    <label class="sr-only" for="passwordInput">Password</label>
+                    <span class="field-icon-left" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="11" width="16" height="9" rx="2.5"/>
+                            <path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>
+                        </svg>
+                    </span>
+                    <input id="passwordInput" class="pill-input pill-input-pw" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+                    <button type="button" id="pwToggleBtn" class="pw-toggle" aria-label="Tampilkan atau sembunyikan password" aria-pressed="false">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M12 2a4.5 4.5 0 0 0-4.5 4.5V9H6.75A2.75 2.75 0 0 0 4 11.75v6.5A2.75 2.75 0 0 0 6.75 21h10.5A2.75 2.75 0 0 0 20 18.25v-6.5A2.75 2.75 0 0 0 17.25 9h-.75V6.5A4.5 4.5 0 0 0 12 2Zm-2.5 7V6.5a2.5 2.5 0 0 1 5 0V9h-5Zm2.5 4a1.5 1.5 0 0 1 .75 2.8v1.45a.75.75 0 0 1-1.5 0V15.8A1.5 1.5 0 0 1 12 13Z"/>
+                        </svg>
+                    </button>
+                </div>
+                <button type="submit" class="login-submit">Log in</button>
+            </form>
+            <div class="login-divider" aria-hidden="true"></div>
+            <p class="login-note">Tautan review WhatsApp per dokumen tetap dapat dibuka langsung tanpa login.</p>
+        </main>
+    </div>
+    <script>
+    (function () {{
+        var btn = document.getElementById("pwToggleBtn");
+        var inp = document.getElementById("passwordInput");
+        if (!btn || !inp) return;
+        btn.addEventListener("click", function () {{
+            var show = inp.type === "password";
+            inp.type = show ? "text" : "password";
+            btn.setAttribute("aria-pressed", show ? "true" : "false");
+            btn.style.color = show ? "#93C5FD" : "#3074FF";
+        }});
+    }})();
+    </script>
 </body>
 </html>"""
 
@@ -461,25 +767,83 @@ def render_forbidden_page_html(message: str) -> str:
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="/logo.svg">
     <title>Akses Ditolak - AIS-VISTA</title>
-    <style>{_BASE_CSS}</style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+* {{ box-sizing: border-box; }}
+body {{
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    background: #08090B;
+    color: #F5F7FA;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    line-height: 1.5;
+}}
+:focus-visible {{ outline: 2px solid #74A8FF; outline-offset: 2px; }}
+.forb-card {{
+    width: 100%;
+    max-width: 460px;
+    border-radius: 26px;
+    padding: 36px 28px 30px 28px;
+    text-align: center;
+    background:
+        radial-gradient(ellipse 56% 30% at 50% 0%, rgba(185, 48, 48, 0.22) 0%, rgba(17, 18, 21, 0) 72%),
+        #111215;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 70px rgba(0, 0, 0, 0.72);
+}}
+.forb-card h1 {{
+    margin: 0 0 10px 0;
+    font-size: 1.35rem;
+    font-weight: 600;
+    color: #FCA5A5;
+}}
+.forb-card p {{
+    margin: 0 0 14px 0;
+    font-size: 0.9rem;
+    color: #98A0AC;
+}}
+.forb-actions {{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 22px;
+}}
+.forb-btn {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: linear-gradient(180deg, #272B33 0%, #1C1F25 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+}}
+.forb-btn:hover {{
+    border-color: rgba(81, 124, 203, 0.55);
+}}
+    </style>
 </head>
 <body>
-    <header class="topbar">
-        <div class="topbar-inner">
-            <div class="topbar-title-group">
-                <h1>AIS-VISTA Opname Editor</h1>
-                <div class="topbar-sub">Validasi akses tautan</div>
-            </div>
-            <a class="btn" href="/">Buka Konsol Utama</a>
+    <main class="forb-card" role="alert">
+        <h1>Akses Halaman Ditolak</h1>
+        <p>{safe_msg}</p>
+        <p>Minta tautan review terbaru dari bot WhatsApp AIS-VISTA atau masuk melalui halaman login.</p>
+        <div class="forb-actions">
+            <a class="forb-btn" href="/login">Masuk</a>
+            <a class="forb-btn" href="/">Konsol Utama</a>
         </div>
-    </header>
-    <main style="padding: 16px;">
-        <section class="state-box banner-error" role="alert">
-            <h2>ERROR: Akses Halaman Ditolak</h2>
-            <p style="color: var(--err-text);">{safe_msg}</p>
-            <p style="color: var(--err-text);">Minta tautan review terbaru dari bot WhatsApp AIS-VISTA atau buka Konsol Utama.</p>
-            <a class="btn" href="/">Kembali ke Konsol Utama</a>
-        </section>
     </main>
 </body>
 </html>"""
@@ -3472,6 +3836,7 @@ def render_console_page_html(
     opname_excel_url: str,
     opname_cycle_label: str,
     stats: dict[str, object],
+    show_logout: bool = False,
 ) -> str:
     cycle_key = html.escape(str(stats.get("cycle_key") or "-"))
     pending_count = int(stats.get("pending_count") or 0)
@@ -3499,6 +3864,14 @@ def render_console_page_html(
         else '<a class="cta-pill cta-dark" href="#workspace">Server Tools</a>'
     )
 
+    logout_html = (
+        '<form method="post" action="/logout" class="logout-inline">'
+        '<button type="submit" class="top-logout-btn">Keluar</button>'
+        '</form>'
+        if show_logout
+        else ""
+    )
+
     dir_opname_btn = _safe_action_link(
         opname_excel_url, "Open Excel", "Not Configured", "dir-btn"
     )
@@ -3521,14 +3894,16 @@ def render_console_page_html(
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
 :root {{
-    --outer-bg: #050607;
-    --stage-bg: #0A0C0E;
-    --surface-1: #0E1114;
-    --surface-pill: #15191D;
-    --border-subtle: #23282D;
-    --border-control: #6C7680;
-    --text-primary: #F4F6F8;
-    --text-dim: #A8B0B8;
+    --outer-bg: #08090B;
+    --stage-bg: #101114;
+    --surface-1: #111317;
+    --surface-pill: #181B21;
+    --border-subtle: rgba(255, 255, 255, 0.085);
+    --border-control: rgba(81, 124, 203, 0.44);
+    --text-primary: #F5F7FA;
+    --text-dim: #98A0AC;
+    --cobalt: #3074FF;
+    --cobalt-soft: #517CCB;
 }}
 
 * {{
@@ -3545,7 +3920,9 @@ html {{
 body {{
     margin: 0;
     min-height: 100vh;
-    background-color: var(--outer-bg);
+    background:
+        radial-gradient(ellipse 72% 40% at 50% 0%, rgba(34, 42, 60, 0.24) 0%, rgba(8, 9, 11, 0) 68%),
+        var(--outer-bg);
     color: var(--text-primary);
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     line-height: 1.5;
@@ -3558,7 +3935,7 @@ body {{
 }}
 
 :focus-visible {{
-    outline: 2px solid #FFFFFF;
+    outline: 2px solid #74A8FF;
     outline-offset: 2px;
 }}
 
@@ -3574,7 +3951,7 @@ body {{
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 6px 4px 14px 4px;
+    padding: 6px 4px 16px 4px;
 }}
 
 .brand-mark {{
@@ -3598,9 +3975,12 @@ body {{
     gap: 4px;
     width: 100%;
     padding: 4px;
-    border-radius: 14px;
-    background-color: #111417;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(28, 32, 40, 0.88) 0%, rgba(15, 17, 21, 0.94) 100%);
     border: 1px solid var(--border-subtle);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        0 10px 28px rgba(0, 0, 0, 0.45);
     order: 3;
 }}
 
@@ -3609,24 +3989,32 @@ body {{
     align-items: center;
     min-height: 44px;
     padding: 0 12px;
-    border-radius: 10px;
+    border-radius: 12px;
     color: var(--text-dim);
     text-decoration: none;
     font-size: 0.875rem;
     font-weight: 500;
-    transition: background-color 120ms ease, color 120ms ease;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }}
 
 .nav-pill a:hover {{
     color: #FFFFFF;
-    background-color: #1A1F24;
+    background-color: rgba(255, 255, 255, 0.06);
 }}
 
 .nav-pill a.nav-active {{
     color: #FFFFFF;
-    background-color: #1E242B;
-    border: 1px solid var(--border-control);
+    background: linear-gradient(180deg, #272D38 0%, #1B1F27 100%);
+    border: 1px solid rgba(81, 124, 203, 0.48);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
     font-weight: 600;
+}}
+
+.top-right-group {{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    order: 2;
 }}
 
 .top-right-link {{
@@ -3634,34 +4022,93 @@ body {{
     align-items: center;
     gap: 8px;
     min-height: 44px;
-    padding: 0 12px;
-    border-radius: 999px;
+    padding: 0 14px;
+    border-radius: 9999px;
     color: var(--text-primary);
     text-decoration: none;
     font-size: 0.875rem;
     font-weight: 500;
-    order: 2;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: linear-gradient(180deg, rgba(31, 35, 43, 0.78) 0%, rgba(18, 20, 25, 0.90) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    transition: border-color 140ms ease, background 140ms ease;
 }}
 
 .top-right-link:hover {{
-    text-decoration: underline;
+    border-color: var(--border-control);
+}}
+
+.logout-inline {{
+    margin: 0;
+}}
+
+.top-logout-btn {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(18, 20, 25, 0.86);
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 140ms ease, border-color 140ms ease;
+}}
+
+.top-logout-btn:hover {{
+    color: #FFFFFF;
+    border-color: rgba(248, 113, 113, 0.45);
 }}
 
 .hero-stage {{
     position: relative;
     overflow: hidden;
-    border-radius: 20px;
-    border: 1px solid var(--border-subtle);
+    border-radius: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
     background:
-        radial-gradient(circle at 86% 14%, rgba(176, 194, 184, 0.20) 0%, rgba(10, 12, 14, 0) 48%),
-        radial-gradient(circle at 14% 88%, rgba(164, 178, 174, 0.14) 0%, rgba(10, 12, 14, 0) 42%),
-        var(--stage-bg);
-    padding: 44px 20px 32px 20px;
+        radial-gradient(ellipse 46% 32% at 14% 4%, rgba(66, 72, 88, 0.48) 0%, rgba(16, 17, 20, 0) 70%),
+        radial-gradient(ellipse 46% 32% at 86% 4%, rgba(68, 74, 92, 0.46) 0%, rgba(16, 17, 20, 0) 70%),
+        radial-gradient(ellipse 36% 44% at 4% 56%, rgba(26, 52, 108, 0.50) 0%, rgba(16, 17, 20, 0) 70%),
+        radial-gradient(ellipse 32% 40% at 96% 56%, rgba(30, 68, 146, 0.36) 0%, rgba(16, 17, 20, 0) 68%),
+        linear-gradient(180deg, #16181D 0%, #101114 36%, #0D0E11 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+        0 28px 72px rgba(0, 0, 0, 0.68);
+    padding: 48px 20px 34px 20px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 28px;
+}}
+
+/* Refractive cobalt edge light matching login card */
+.hero-stage::before,
+.hero-stage::after {{
+    content: "";
+    position: absolute;
+    top: 26%;
+    height: 44%;
+    width: 1.5px;
+    pointer-events: none;
+    border-radius: 999px;
+}}
+
+.hero-stage::before {{
+    left: 0;
+    background: linear-gradient(180deg, rgba(48, 116, 255, 0) 0%, rgba(76, 134, 245, 0.85) 50%, rgba(48, 116, 255, 0) 100%);
+    box-shadow: 0 0 14px rgba(48, 116, 255, 0.65);
+}}
+
+.hero-stage::after {{
+    right: 0;
+    background: linear-gradient(180deg, rgba(48, 116, 255, 0) 0%, rgba(62, 122, 240, 0.78) 50%, rgba(48, 116, 255, 0) 100%);
+    box-shadow: 0 0 12px rgba(48, 116, 255, 0.55);
 }}
 
 .hero-center {{
@@ -3684,7 +4131,7 @@ body {{
 }}
 
 .brand-dim {{
-    color: #B8C0C8;
+    color: #A8B4C4;
 }}
 
 .hero-sub {{
@@ -3705,35 +4152,44 @@ body {{
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 46px;
-    padding: 0 22px;
-    border-radius: 999px;
+    min-height: 48px;
+    padding: 0 24px;
+    border-radius: 9999px;
     font-size: 0.9375rem;
     font-weight: 600;
     text-decoration: none;
-    transition: background-color 120ms ease, border-color 120ms ease;
+    transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 100ms ease;
 }}
 
 .cta-dark {{
-    background-color: var(--surface-pill);
+    background: linear-gradient(180deg, #272B33 0%, #1B1E24 100%);
     color: var(--text-primary);
-    border: 1px solid var(--border-control);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.15),
+        0 8px 22px rgba(0, 0, 0, 0.40);
 }}
 
 .cta-dark:hover {{
-    background-color: #20262C;
-    border-color: #9AA4AE;
+    background: linear-gradient(180deg, #313744 0%, #222630 100%);
+    border-color: rgba(81, 124, 203, 0.56);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.20),
+        0 10px 26px rgba(10, 26, 62, 0.45);
 }}
 
 .cta-white {{
-    background-color: #FFFFFF;
-    color: #090B0D;
-    border: 1px solid #FFFFFF;
+    background: linear-gradient(180deg, #FFFFFF 0%, #E7ECF2 100%);
+    color: #090B0E;
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 1),
+        0 8px 24px rgba(0, 0, 0, 0.42);
 }}
 
 .cta-white:hover {{
-    background-color: #E2E6EA;
-    border-color: #E2E6EA;
+    background: linear-gradient(180deg, #F5F8FC 0%, #DAE2EC 100%);
+    border-color: #FFFFFF;
 }}
 
 .hero-stems {{
@@ -3754,30 +4210,35 @@ body {{
     align-items: center;
     gap: 10px;
     min-height: 54px;
-    padding: 10px 12px;
-    border-radius: 12px;
-    background-color: rgba(14, 17, 20, 0.85);
+    padding: 10px 14px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(28, 32, 40, 0.72) 0%, rgba(14, 16, 20, 0.88) 100%);
     border: 1px solid var(--border-subtle);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
     color: var(--text-primary);
     text-decoration: none;
-    transition: border-color 120ms ease;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
 }}
 
 .node-card:hover {{
     border-color: var(--border-control);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        0 8px 22px rgba(8, 20, 48, 0.36);
 }}
 
 .node-icon {{
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
-    border: 1px solid var(--border-control);
-    background-color: #14181C;
+    border: 1px solid rgba(81, 124, 203, 0.44);
+    background: linear-gradient(180deg, #212630 0%, #13161C 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    color: var(--text-primary);
+    color: #DCE8FF;
     font-size: 0.75rem;
     font-weight: 600;
 }}
@@ -3815,7 +4276,7 @@ body {{
     align-items: center;
     justify-content: center;
     gap: 8px 26px;
-    padding: 18px 12px 6px 12px;
+    padding: 20px 12px 6px 12px;
 }}
 
 .quick-link {{
@@ -3836,9 +4297,9 @@ body {{
 }}
 
 .directory {{
-    margin-top: 32px;
-    padding-top: 24px;
-    border-top: 1px solid var(--border-subtle);
+    margin-top: 30px;
+    padding-top: 26px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
 }}
 
 .directory-head {{
@@ -3865,19 +4326,32 @@ body {{
 .dir-grid {{
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: 14px;
 }}
 
 .dir-item {{
-    background-color: var(--surface-1);
+    background:
+        radial-gradient(ellipse 64% 48% at 14% 0%, rgba(56, 64, 82, 0.28) 0%, rgba(16, 18, 22, 0) 70%),
+        linear-gradient(180deg, #16181D 0%, #101216 100%);
     border: 1px solid var(--border-subtle);
-    border-radius: 14px;
-    padding: 16px 18px;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.11),
+        0 14px 32px rgba(0, 0, 0, 0.42);
+    border-radius: 20px;
+    padding: 18px 20px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}}
+
+.dir-item:hover {{
+    border-color: rgba(81, 124, 203, 0.46);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        0 16px 36px rgba(8, 18, 42, 0.44);
 }}
 
 .dir-info {{
@@ -3903,10 +4377,11 @@ body {{
     align-items: center;
     justify-content: center;
     min-height: 44px;
-    padding: 0 16px;
-    border-radius: 999px;
-    background-color: var(--surface-pill);
-    border: 1px solid var(--border-control);
+    padding: 0 18px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #272B33 0%, #1B1E24 100%);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
     color: var(--text-primary);
     text-decoration: none;
     font-family: inherit;
@@ -3914,12 +4389,12 @@ body {{
     font-weight: 500;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background-color 120ms ease, border-color 120ms ease;
+    transition: background 140ms ease, border-color 140ms ease;
 }}
 
 .dir-btn:hover:not(:disabled) {{
-    background-color: #20262C;
-    border-color: #FFFFFF;
+    background: linear-gradient(180deg, #313744 0%, #222630 100%);
+    border-color: rgba(81, 124, 203, 0.58);
 }}
 
 .dir-btn:disabled {{
@@ -3930,7 +4405,7 @@ body {{
 .console-foot {{
     margin-top: 28px;
     padding-top: 16px;
-    border-top: 1px solid var(--border-subtle);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -3951,15 +4426,15 @@ body {{
     .nav-pill {{
         order: 2;
         width: auto;
-        border-radius: 999px;
+        border-radius: 9999px;
     }}
 
     .nav-pill a {{
         padding: 0 14px;
-        border-radius: 999px;
+        border-radius: 9999px;
     }}
 
-    .top-right-link {{
+    .top-right-group {{
         order: 3;
     }}
 
@@ -3984,13 +4459,13 @@ body {{
         position: absolute;
         bottom: 0;
         width: 1px;
-        background: linear-gradient(to top, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.55) 75%, rgba(255, 255, 255, 0) 100%);
+        background: linear-gradient(to top, rgba(48, 116, 255, 0) 0%, rgba(120, 168, 255, 0.62) 72%, rgba(255, 255, 255, 0) 100%);
     }}
 
     .stem-1 {{ left: 26px; height: 90px; opacity: 0.45; }}
-    .stem-2 {{ left: 52px; height: 145px; opacity: 0.7; }}
+    .stem-2 {{ left: 52px; height: 145px; opacity: 0.72; }}
     .stem-3 {{ left: 78px; height: 110px; opacity: 0.85; }}
-    .stem-4 {{ left: 104px; height: 130px; opacity: 0.5; }}
+    .stem-4 {{ left: 104px; height: 130px; opacity: 0.52; }}
 
     .telemetry-nodes {{
         position: static;
@@ -4000,23 +4475,21 @@ body {{
 
     .node-card {{
         position: absolute;
-        background: transparent;
-        border: 0;
-        padding: 6px;
-        min-height: 44px;
+        padding: 10px 20px 10px 12px;
+        border-radius: 9999px;
+        background: linear-gradient(180deg, rgba(26, 30, 38, 0.66) 0%, rgba(14, 16, 20, 0.82) 100%);
+        border: 1px solid rgba(255, 255, 255, 0.085);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11);
+        min-height: 48px;
     }}
 
-    .node-tl {{ top: 20%; left: 5%; }}
-    .node-tr {{ top: 20%; right: 5%; flex-direction: row-reverse; text-align: right; }}
-    .node-bl {{ bottom: 24%; left: 5%; }}
-    .node-br {{ bottom: 24%; right: 5%; flex-direction: row-reverse; text-align: right; }}
+    .node-tl {{ top: 18%; left: 4.5%; }}
+    .node-tr {{ top: 18%; right: 4.5%; flex-direction: row-reverse; text-align: right; padding: 10px 12px 10px 20px; }}
+    .node-bl {{ bottom: 22%; left: 4.5%; }}
+    .node-br {{ bottom: 22%; right: 4.5%; flex-direction: row-reverse; text-align: right; padding: 10px 12px 10px 20px; }}
 
     .node-line {{
-        display: block;
-        width: 72px;
-        height: 1px;
-        background-color: rgba(255, 255, 255, 0.14);
-        margin: 0 8px;
+        display: none;
     }}
 
     .stage-footer-corners {{
@@ -4035,13 +4508,14 @@ body {{
         align-items: center;
         gap: 10px;
         min-height: 44px;
-        padding: 0 14px 0 8px;
-        border-radius: 999px;
+        padding: 0 16px 0 8px;
+        border-radius: 9999px;
         color: var(--text-dim);
         text-decoration: none;
         font-size: 0.875rem;
-        border: 1px solid var(--border-subtle);
-        background-color: rgba(14, 17, 20, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        background: linear-gradient(180deg, rgba(28, 32, 40, 0.78) 0%, rgba(14, 16, 20, 0.88) 100%);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }}
 
     .scroll-anchor:hover {{
@@ -4053,8 +4527,8 @@ body {{
         width: 26px;
         height: 26px;
         border-radius: 50%;
-        background-color: #FFFFFF;
-        color: #090B0D;
+        background: linear-gradient(180deg, #FFFFFF 0%, #DCE4EE 100%);
+        color: #090B0E;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -4074,16 +4548,17 @@ body {{
     }}
 
     .cycle-track {{
-        width: 110px;
-        height: 3px;
-        border-radius: 2px;
-        background-color: #2A3036;
+        width: 120px;
+        height: 4px;
+        border-radius: 999px;
+        background-color: rgba(255, 255, 255, 0.10);
         overflow: hidden;
     }}
 
     .cycle-fill {{
         height: 100%;
-        background-color: #FFFFFF;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #3074FF 0%, #86B3FF 100%);
     }}
 
     .dir-grid {{
@@ -4099,7 +4574,7 @@ body {{
             <a class="brand-mark" href="/">
                 <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="12" cy="12" r="9" fill="none" stroke="#F4F6F8" stroke-width="2.5"/>
-                    <circle cx="14.5" cy="12" r="4" fill="#050607"/>
+                    <circle cx="14.5" cy="12" r="4" fill="#08090B"/>
                 </svg>
                 <span>AIS-VISTA</span>
             </a>
@@ -4113,7 +4588,10 @@ body {{
                 <a href="{safe_guide_url}">Guide</a>
             </nav>
 
-            <a class="top-right-link" href="{safe_editor_url}">Open Editor &rarr;</a>
+            <div class="top-right-group">
+                <a class="top-right-link" href="{safe_editor_url}">Open Editor &rarr;</a>
+                {logout_html}
+            </div>
         </header>
 
         <main>
