@@ -400,10 +400,11 @@ html {{
 body {{
     margin: 0;
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 28px 18px;
+    padding: 24px 16px;
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     color: var(--text-primary);
     background:
@@ -613,16 +614,16 @@ body {{
 }}
 
 .pill-input-pw {{
-    padding-right: 48px;
+    padding-right: 52px;
 }}
 
 .pw-toggle {{
     position: absolute;
-    right: 6px;
+    right: 3px;
     top: 50%;
     transform: translateY(-50%);
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     border-radius: 9999px;
     border: 0;
     background: transparent;
@@ -775,6 +776,7 @@ def render_forbidden_page_html(message: str) -> str:
 body {{
     margin: 0;
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -889,26 +891,24 @@ body {{
 }}
 
 .topbar {{
-    position: sticky;
-    top: 0;
-    z-index: 30;
-    padding: 8px 16px;
+    position: static;
+    padding: 8px 12px;
     border-top: 3px solid var(--accent);
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }}
 
 .topbar-inner {{
     max-width: 1680px;
-    gap: 10px;
+    gap: 8px;
 }}
 
 .topbar h1 {{
-    font-size: 1.05rem;
+    font-size: clamp(0.95rem, 3.8vw, 1.08rem);
     line-height: 1.25;
 }}
 
 .topbar-sub {{
-    font-size: 0.8125rem;
+    font-size: 0.78rem;
 }}
 
 .topbar-actions {{
@@ -918,10 +918,16 @@ body {{
     gap: 8px;
 }}
 
+#desktopScanToggleBtn,
+.desktop-only-ctrl,
+.seg-group.desktop-only-ctrl {{
+    display: none;
+}}
+
 main.review-main {{
     max-width: 1680px;
     margin: 0 auto;
-    padding: 12px 12px 96px 12px;
+    padding: 10px 10px calc(118px + env(safe-area-inset-bottom)) 10px;
 }}
 
 .workspace {{
@@ -1061,16 +1067,16 @@ main.review-main {{
 }}
 
 .compact-field .field-label {{
-    font-size: 0.72rem;
-    margin-bottom: 2px;
+    font-size: 0.78rem;
+    margin-bottom: 4px;
     color: var(--text-secondary);
 }}
 
 .compact-field .input,
 .compact-field .select {{
-    min-height: 34px;
-    padding: 5px 9px;
-    font-size: 0.84rem;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 0.9375rem;
 }}
 
 /* Triage & filter command toolbar */
@@ -1130,17 +1136,21 @@ main.review-main {{
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 34px;
-    padding: 4px 10px;
+    min-height: 44px;
+    padding: 8px 12px;
     border-radius: 6px;
     border: 1px solid var(--border-divider);
     background-color: var(--bg-surface);
     color: var(--text-primary);
     font-family: inherit;
-    font-size: 0.8125rem;
+    font-size: 0.85rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}}
+
+.chip-btn:active {{
+    transform: scale(0.98);
 }}
 
 .chip-btn:hover:not(:disabled) {{
@@ -1616,21 +1626,38 @@ tr.inline-editor-row td {{
 .editor-fields-grid {{
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 10px;
 }}
 
 .editor-fields-grid .field-label {{
-    font-size: 0.75rem;
-    margin-bottom: 3px;
+    font-size: 0.78rem;
+    margin-bottom: 4px;
     color: var(--text-secondary);
 }}
 
 .editor-fields-grid .input,
 .editor-fields-grid .select {{
-    min-height: 38px;
-    padding: 6px 10px;
-    font-size: 0.875rem;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 0.9375rem;
     background-color: #FFFFFF;
+}}
+
+/* Phone layout: full-width fields stack cleanly without cramping */
+.ef-tgl,
+.ef-temuan,
+.ef-loc,
+.ef-boq,
+.ef-vol,
+.ef-hasil,
+.ef-ket {{
+    grid-column: 1 / -1;
+}}
+
+.ef-jal,
+.ef-laj,
+.ef-dim {{
+    grid-column: span 1;
 }}
 
 .span-all {{ grid-column: 1 / -1; }}
@@ -1728,10 +1755,20 @@ tr.inline-editor-row td {{
     flex-shrink: 0;
 }}
 
+.m-card-summary:active {{
+    background-color: var(--grid-row-hover);
+}}
+
 .m-card-body {{
     padding: 12px;
     border-top: 1px solid var(--grid-border);
     background-color: #F8FAFC;
+}}
+
+.m-card-body .inline-drawer {{
+    padding: 0;
+    border-left: 0;
+    background: transparent;
 }}
 
 /* Summary bar */
@@ -1772,7 +1809,7 @@ tr.inline-editor-row td {{
     font-size: 0.84rem;
 }}
 
-/* Persistent sticky bottom bar across BOTH mobile and desktop */
+/* Persistent sticky bottom bar across mobile, tablet, and desktop */
 .action-bar {{
     position: fixed;
     left: 0;
@@ -1781,7 +1818,7 @@ tr.inline-editor-row td {{
     z-index: 25;
     background-color: var(--bg-surface);
     border-top: 1px solid var(--border-divider);
-    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
     box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.08);
 }}
 
@@ -1790,7 +1827,7 @@ tr.inline-editor-row td {{
     margin: 0 auto;
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 6px 10px;
     align-items: center;
     justify-content: space-between;
 }}
@@ -1799,22 +1836,33 @@ tr.inline-editor-row td {{
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    font-size: 0.85rem;
+    gap: 6px 8px;
+    font-size: 0.78rem;
     color: var(--text-secondary);
+}}
+
+.action-bar-status .tag {{
+    padding: 2px 7px;
+    font-size: 0.74rem;
 }}
 
 .action-bar-buttons {{
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 8px;
     align-items: center;
+    width: 100%;
 }}
 
 .action-bar-buttons .btn {{
-    min-height: 40px;
-    padding: 8px 14px;
+    min-height: 44px;
+    padding: 8px 12px;
     font-size: 0.875rem;
+    flex: 0 0 auto;
+}}
+
+.action-bar-buttons .btn-primary {{
+    flex: 1 1 auto;
 }}
 
 .modal-backdrop {{
@@ -1854,19 +1902,85 @@ tr.inline-editor-row td {{
     transition: transform 140ms ease;
 }}
 
-@media (min-width: 720px) {{
+/* Intermediate Tablet State (640px - 959px): avoids stretched phone stack */
+@media (min-width: 640px) {{
     .filter-controls {{
-        grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }}
+
+    .editor-fields-grid {{
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }}
+
+    .ef-tgl {{ grid-column: span 3; }}
+    .ef-temuan {{ grid-column: span 3; }}
+    .ef-loc {{ grid-column: span 3; }}
+    .ef-jal {{ grid-column: span 1; }}
+    .ef-laj {{ grid-column: span 2; }}
+    .ef-boq {{ grid-column: span 6; }}
+    .ef-dim {{ grid-column: span 1; }}
+    .ef-vol {{ grid-column: span 2; }}
+    .ef-hasil {{ grid-column: span 2; }}
+    .ef-ket {{ grid-column: span 4; }}
+
+    .action-bar {{
+        padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+    }}
+
+    .action-bar-buttons {{
+        width: auto;
+    }}
+
+    .action-bar-buttons .btn-primary {{
+        flex: 0 0 auto;
     }}
 }}
 
 @media (min-width: 960px) {{
-    /* Workstation mouse-density button sizing on desktop (mobile stays 44px per R-03) */
+    .topbar {{
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        padding: 8px 16px;
+    }}
+
+    #desktopScanToggleBtn,
+    .desktop-only-ctrl,
+    .seg-group.desktop-only-ctrl {{
+        display: inline-flex;
+    }}
+
+    .filter-controls {{
+        grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+    }}
+
+    /* Workstation mouse-density control sizing on desktop (phone/tablet stays >= 44px per R-03) */
     .topbar .btn-sm,
-    main.review-main .btn-sm {{
+    main.review-main .btn-sm,
+    main.review-main .chip-btn {{
         min-height: 32px;
         padding: 4px 10px;
         font-size: 0.8125rem;
+    }}
+
+    main.review-main .compact-field .field-label,
+    main.review-main .editor-fields-grid .field-label {{
+        font-size: 0.73rem;
+        margin-bottom: 2px;
+    }}
+
+    main.review-main .compact-field .input,
+    main.review-main .compact-field .select {{
+        min-height: 34px;
+        padding: 5px 9px;
+        font-size: 0.84rem;
+    }}
+
+    main.review-main .editor-fields-grid .input,
+    main.review-main .editor-fields-grid .select {{
+        min-height: 36px;
+        padding: 6px 9px;
+        font-size: 0.86rem;
     }}
 
     .topbar .tag,
@@ -2134,7 +2248,7 @@ tr.inline-editor-row td {{
                                 <button type="button" class="chip-btn hidden" id="clearFilterBtn">Reset Filter</button>
                             </div>
                             <div class="toolbar-right-tools">
-                                <div class="seg-group" role="group" aria-label="Kerapatan baris tabel">
+                                <div class="seg-group desktop-only-ctrl" role="group" aria-label="Kerapatan baris tabel">
                                     <button type="button" class="seg-btn is-active" id="densityCompactBtn" aria-pressed="true">Padat</button>
                                     <button type="button" class="seg-btn" id="densityComfortBtn" aria-pressed="false">Nyaman</button>
                                 </div>
@@ -2161,7 +2275,7 @@ tr.inline-editor-row td {{
                     <section class="grid-shell" aria-label="Tabel baris opname">
                         <div class="grid-head-bar">
                             <h2>Daftar Baris Pekerjaan <span id="rowCountLabel" class="tag mono">0</span></h2>
-                            <span class="kbd-hint">Klik baris untuk edit inline &middot; <span class="kbd">&uarr;</span> <span class="kbd">&darr;</span> pindah &middot; <span class="kbd">Alt+]</span> lompat revisi</span>
+                            <span class="kbd-hint desktop-only-ctrl">Klik baris untuk edit inline &middot; <span class="kbd">&uarr;</span> <span class="kbd">&darr;</span> pindah &middot; <span class="kbd">Alt+]</span> lompat revisi</span>
                         </div>
 
                         <div id="gridScroll" class="grid-scroll">
@@ -3625,6 +3739,11 @@ tr.inline-editor-row td {{
                 splitResizer.classList.remove("hidden");
                 desktopScanToggleBtn.classList.remove("hidden");
                 rawMediaLink.href = data.media_url + "&raw=1";
+                if (window.innerWidth < 720) {{
+                    scanBody.classList.add("is-collapsed");
+                    scanToggleBtn.setAttribute("aria-expanded", "false");
+                    scanToggleBtn.textContent = "Tampilkan Scan";
+                }}
                 loadMediaPage(0);
             }} else {{
                 workspaceGrid.classList.remove("has-media");
@@ -5260,6 +5379,7 @@ html {{
 body {{
     margin: 0;
     min-height: 100vh;
+    min-height: 100dvh;
     background:
         radial-gradient(ellipse 72% 40% at 50% 0%, rgba(34, 42, 60, 0.24) 0%, rgba(8, 9, 11, 0) 68%),
         var(--outer-bg);
@@ -5309,13 +5429,16 @@ body {{
 
 .nav-pill {{
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 4px;
     width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
     padding: 4px;
-    border-radius: 16px;
+    border-radius: 9999px;
     background: linear-gradient(180deg, rgba(28, 32, 40, 0.88) 0%, rgba(15, 17, 21, 0.94) 100%);
     border: 1px solid var(--border-subtle);
     box-shadow:
@@ -5324,16 +5447,22 @@ body {{
     order: 3;
 }}
 
+.nav-pill::-webkit-scrollbar {{
+    display: none;
+}}
+
 .nav-pill a {{
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    padding: 0 12px;
-    border-radius: 12px;
+    padding: 0 14px;
+    border-radius: 9999px;
     color: var(--text-dim);
     text-decoration: none;
     font-size: 0.875rem;
     font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
     transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }}
 
@@ -5610,13 +5739,37 @@ body {{
     display: none;
 }}
 
+.node-card:active,
+.cta-pill:active {{
+    transform: scale(0.98);
+}}
+
 .quick-strip {{
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 8px 26px;
-    padding: 20px 12px 6px 12px;
+    display: none;
+}}
+
+@media (min-width: 640px) {{
+    .nav-pill {{
+        justify-content: center;
+    }}
+
+    .hero-stage {{
+        padding: 52px 28px 36px 28px;
+    }}
+
+    .quick-strip {{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 8px 24px;
+        padding: 18px 12px 6px 12px;
+    }}
+
+    .dir-grid {{
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+    }}
 }}
 
 .quick-link {{
