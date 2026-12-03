@@ -365,7 +365,7 @@ def parse_standard_opname_xlsx(
         c_sta1 = _col_by_aliases(hmap, "STA Awal")
         c_sta2 = _col_by_aliases(hmap, "STA Akhir")
         c_jal = _col_by_aliases(hmap, "Jalur")
-        c_laj1 = _col_by_aliases(hmap, "Lajur", "Lajur 1")
+        c_laj1 = _col_by_aliases(hmap, "Lajur", "Lajur 1", "Type")
         c_laj2 = _col_by_aliases(hmap, "Lajur 2")
         c_kode = _col_by_aliases(hmap, "KODE")
         c_kw = _col_by_aliases(hmap, "Item / Keyword RAB", "Uraian / Keyword Item")
